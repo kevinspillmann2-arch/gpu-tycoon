@@ -49,7 +49,7 @@ nav button{flex:none}nav button.on{border-color:var(--cu);color:var(--cu)}
   <div class="brand"><h1>GPU Tycoon</h1><span id="date" class="num mut"></span><button id="instBtn" data-act="install" hidden style="min-height:34px;padding:0 10px;font-size:13px;align-self:center">⬇ App installieren</button></div>
   <div class="stats">
     <div><small>Kapital</small><b id="sMoney" class="num"></b><small id="sLim"></small></div>
-    <div><small>Forschung</small><b id="sRp" class="num"></b></div>
+    <div><small>Forscher frei</small><b id="sRp" class="num"></b></div>
     <div><small>Ruf</small><b id="sRep" class="num"></b></div>
   </div>
   <div class="speed" role="group" aria-label="Spieltempo">
@@ -126,22 +126,67 @@ const GB=[[0.1,0.2],[0.2,0.5],[0.7,2],[3.5,8],[12,20],[24,36]],BUS=[64,128,192,2
 const COOL=[{n:'Passiv',cap:25,c:3},{n:'Alu-Kühlkörper',cap:50,c:5},{n:'Kupfer-Kühlkörper',cap:90,c:12},{n:'Heatpipes',cap:160,c:25},{n:'Vapor Chamber',cap:260,c:45},{n:'Wasserkühlung',cap:400,c:90}];
 const CONN=[{n:'Nur PCIe-Slot',w:75,c:0},{n:'1× 6-Pin',w:150,c:2},{n:'1× 8-Pin',w:225,c:3},{n:'2× 8-Pin',w:375,c:5},{n:'3× 8-Pin',w:525,c:7},{n:'12V-2x6',w:600,c:8}];
 const COLORS=[['#1d2326','Schwarz'],['#e6e9ec','Weiss'],['#8a9399','Silber'],['#b3262e','Rot'],['#1f5fbf','Blau'],['#1f8a4c','Grün'],['#d9a441','Gold'],['#6b3fa0','Lila']];
-const OFF=[{n:'Garage',cap:2,rent:0,cost:0},{n:'Büro',cap:10,rent:3000,cost:40000},{n:'Etage',cap:40,rent:15000,cost:300000},{n:'Campus',cap:150,rent:80000,cost:3000000}];
+const OFF=[{n:'Garage',cap:3,rent:0,cost:0},{n:'Büro',cap:10,rent:3000,cost:40000},{n:'Etage',cap:40,rent:15000,cost:300000},{n:'Campus',cap:150,rent:80000,cost:3000000}];
 const STEPS=['Aussehen','Chip','Speicher','Kühlung & Strom','Anschlüsse','Produktion & Preis'];
-const RES=[
- {k:'n',name:'Fertigung',max:9,cost:l=>Math.round(30*1.75**l),lab:l=>NODES[l]+' nm',desc:'Mehr Kerne, mehr Takt, weniger Strom. Neue Fertigung startet mit schlechter Ausbeute.'},
- {k:'m',name:'Speicher',max:5,cost:l=>Math.round(25*1.9**l),lab:l=>MEMS[l],desc:'Mehr VRAM und schnellerer Speichertakt möglich.'},
- {k:'a',name:'Architektur',max:25,cost:l=>Math.round(20*1.55**l),lab:l=>'Gen '+(l+1),desc:'+25 % Leistung pro Kern und Takt.'},
- {k:'c',name:'Kühlung',max:5,cost:l=>Math.round(15*1.8**l),lab:l=>COOL[l].n,desc:'Stärkere Kühler gegen Überhitzung.'}];
+const CATS=[['n','Fertigung','Kleinere Strukturen: mehr Kerne, mehr Takt, weniger Strom.'],['a','Architektur','Jede Generation: +25 % Leistung pro Kern und Takt.'],['m','Speicher','Schnellerer Speicher und mehr VRAM.'],['c','Kühlung','Stärkere Kühler und bessere Wärmeleitung.'],['p','Stromversorgung','Stärkere Stromanschlüsse für hungrige Chips.'],['x','Ausstattung','Extras, die Kunden lieben.']];
+// [Kategorie, Schlüssel, Stufe, Name, Beschreibung, ab Jahr, Monate, Wissenschaftler]
+const RL=[
+ ['n','n',1,'130 nm','Kleinere Transistoren, deutlich mehr Kerne möglich.',2001,2,1],
+ ['n','n',2,'90 nm','Weniger Strom pro Kern.',2004,2,2],
+ ['n','n',3,'65 nm','Doppelt so viele Kerne auf gleicher Fläche.',2006,3,2],
+ ['n','n',4,'45 nm','Grosser Effizienzsprung.',2008,3,3],
+ ['n','n',5,'28 nm','Ein gewaltiger Sprung, hielt in echt viele Jahre.',2012,4,4],
+ ['n','n',6,'14 nm FinFET','3D-Transistoren: der grösste Sprung der Geschichte.',2016,5,5],
+ ['n','n',7,'7 nm','EUV-Belichtung, sehr dichte Chips.',2019,4,6],
+ ['n','n',8,'5 nm','Noch mehr Kerne bei gleichem Strom.',2022,4,8],
+ ['n','n',9,'3 nm','Die aktuell modernste Fertigung.',2025,3,10],
+ ['a','a',1,'Hardware T&L','Die GPU berechnet Licht und Geometrie selbst.',1999,2,1],
+ ['a','a',2,'Programmierbare Shader','Entwickler können eigene Effekte schreiben.',2001,3,1],
+ ['a','a',3,'Shader Model 3.0','Komplexere Effekte und HDR.',2004,2,2],
+ ['a','a',4,'Unified Shader','Alle Kerne können alles: Revolution der GPU-Bauweise.',2006,5,3],
+ ['a','a',5,'GPU-Computing','Die Grafikkarte rechnet auch für Wissenschaft.',2008,3,3],
+ ['a','a',6,'Tessellation','Feinere Geometrie in Spielen.',2010,2,4],
+ ['a','a',7,'Effizienz-Architektur','Viel mehr Leistung pro Watt.',2014,4,5],
+ ['a','a',8,'Raytracing-Kerne','Echtes Licht in Echtzeit, ein riesiger Sprung.',2018,5,7],
+ ['a','a',9,'KI-Kerne','Tensor-Kerne für KI-Upscaling und Rechenzentren.',2020,4,8],
+ ['a','a',10,'Chiplet-Design','Der Chip wird aus mehreren Teilen zusammengesetzt.',2022,4,10],
+ ['a','a',11,'Neuronales Rendering','KI erzeugt einen Teil des Bildes.',2025,5,12],
+ ['m','m',1,'DDR','Doppelte Datenrate.',1999,2,1],
+ ['m','m',2,'GDDR3','Speicher speziell für Grafikkarten.',2004,3,2],
+ ['m','m',3,'GDDR5','Riesiger Bandbreiten-Sprung, bis 8 GB.',2008,4,3],
+ ['m','m',4,'GDDR6','Bis 16 GB und 20 Gbit/s.',2018,4,5],
+ ['m','m',5,'GDDR7','Bis 32 GB und 36 Gbit/s.',2025,3,8],
+ ['c','c',2,'Kupfer-Kühlkörper','Kupfer leitet Wärme fast doppelt so gut wie Alu.',1999,1,1],
+ ['c','c',3,'Heatpipes','Wärmerohre verteilen die Hitze auf viele Lamellen.',2004,2,1],
+ ['c','c',4,'Vapor Chamber','Verdampfungskammer direkt auf dem Chip.',2010,3,3],
+ ['c','c',5,'Wasserkühlung','Pumpe und Radiator für extreme Karten.',2014,3,4],
+ ['c','fan3',1,'Drei-Lüfter-Design','Bis zu 3 Lüfter auf einer Karte.',2008,1,2],
+ ['c','paste',2,'Flüssigmetall-Paste','+15 % Kühlleistung.',2016,2,3],
+ ['p','p',1,'6-Pin-Anschluss','Bis 150 W.',2003,1,1],
+ ['p','p',2,'8-Pin-Anschluss','Bis 225 W.',2007,1,1],
+ ['p','p',3,'2× 8-Pin','Bis 375 W.',2009,2,2],
+ ['p','p',4,'3× 8-Pin','Bis 525 W.',2014,2,3],
+ ['p','p',5,'12V-2x6','Ein Stecker für bis zu 600 W.',2022,3,4],
+ ['x','bp',1,'Metall-Backplate','Schützt die Platine und sieht edel aus.',2008,1,1],
+ ['x','rgb',1,'RGB-Streifen','Leuchtstreifen auf der Karte.',2014,1,1],
+ ['x','rgb',2,'Voll-RGB','Auch die Lüfter leuchten.',2017,2,2]
+].map((r,i)=>({id:'r'+i,cat:r[0],k:r[1],v:r[2],name:r[3],desc:r[4],year:r[5],mo:r[6],sci:r[7]}));
+RL.forEach(r=>{r.req=RL.filter(q=>q.k===r.k&&q.v<r.v).pop()||null});
+const NODE_Y=[1998,2001,2004,2006,2008,2012,2016,2019,2022,2025],MEM_Y=[1998,1999,2004,2008,2018,2025];
+const curYear=()=>1998+Math.floor(S.t/12);
+const isDone=r=>(S.tech[r.k]||0)>=r.v;
+const busySci=()=>S.proj.reduce((a,p)=>a+p.sci,0);
+const freeSci=()=>S.eng-busySci();
+const sciFee=()=>Math.round(2000*wageMult()/100)*100;
 const SAVE='gpuTycoon.v2',$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S,tab='lab',speed=1,timer=null,armed='',lastSig='',dragging=false,pendingPause='',optMsg='';
-const SETKEY='gpuTycoon.settings';let SET={spm:1.8,apSold:true,apEvent:false,apComp:false,autosave:true};
+const SETKEY='gpuTycoon.settings';let SET={spm:1.8,apSold:true,apEvent:false,apComp:false,apRes:false,autosave:true};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}};
 
-function fresh(){return{t:0,money:10000,rp:0,rep:15,debt:0,eng:0,mkt:0,office:0,id:1,spend:0,step:0,
- tech:{n:0,m:0,a:0,c:1},age:[24,0,0,0,0,0,0,0,0,0],prods:[],ev:[],log:[],last:null,won:false,over:false,
+function fresh(){return{t:0,money:10000,rep:15,debt:0,eng:1,mkt:0,office:0,id:1,spend:0,step:0,proj:[],
+ tech:{n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,bp:0,rgb:0},age:[24,0,0,0,0,0,0,0,0,0],prods:[],ev:[],log:[],last:null,won:false,over:false,
  comps:[{name:'Verdant',pre:'VX',col:'#58c98b',gen:0,next:0,card:null},{name:'Crimson',pre:'Radix',col:'#ff7a6b',gen:0,next:7,card:null}],
  draft:{name:'GX 100',color:'#1d2326',finish:0,form:1,slots:1,fans:1,fanType:0,backplate:false,rgb:0,n:0,cores:32,base:220,boost:260,a:0,m:0,vram:32,bus:64,gbps:0.15,cool:1,paste:0,conn:0,hdmi:0,dp:1,price:150,qty:50}}}
 const yrs=()=>S.t/12;
@@ -168,7 +213,7 @@ const noiseLbl=n=>n<32?'leise':n<42?'mittel':'laut';
 
 const raw=d=>d.cores*(d.base+d.boost)/2000*(1+0.25*d.a);
 const bw=d=>d.bus/8*d.gbps;
-function compDesign(){const y=yrs(),n=Math.min(9,Math.floor(y/2.9)),m=Math.min(5,Math.floor(y/4.5)),a=Math.floor(y/2.5);
+function compDesign(){const y=yrs(),Y=1998+y,n=NODE_Y.filter(v=>v<=Y).length-1,m=MEM_Y.filter(v=>v<=Y).length-1,a=RL.filter(r=>r.k==='a'&&r.year<=Y).length;
  const cores=Math.round(maxCores(n)*0.5),boost=Math.round(maxClock(n)*0.75),base=Math.round(boost*0.88);
  let vram=16;while(vram<vramNeed()*1.2&&vram<MEMMAX[m])vram*=2;
  const power=cores*boost/1000*nodeW(n);let conn=0;while(conn<5&&CONN[conn].w<power)conn++;
@@ -200,7 +245,7 @@ function review(d,price){const sp=spec(d),v=value(sp.perf,price)*sp.appeal;
  let sc=55+30*Math.log2(v/best)+8*Math.log2(sp.perf/eraPerf());
  if(sp.hot)sc-=20;if(sp.pw<0.9)sc-=10;if(sp.noise>45)sc-=(sp.noise-45)*1.5;
  return Math.max(5,Math.min(99,Math.round(sc)))}
-function fix(d){const t=S.tech;d.n=Math.min(d.n,t.n);d.m=Math.min(d.m,t.m);d.cool=Math.min(d.cool,t.c);d.a=t.a;
+function fix(d){const t=S.tech;d.conn=Math.min(d.conn,t.p);d.paste=Math.min(d.paste,t.paste);if(!t.bp)d.backplate=false;d.rgb=Math.min(d.rgb,t.rgb);if(!t.fan3&&d.fans>2)d.fans=2;d.n=Math.min(d.n,t.n);d.m=Math.min(d.m,t.m);d.cool=Math.min(d.cool,t.c);d.a=t.a;
  if(d.slots===1&&d.cool>3)d.cool=3;
  const mc=maxClock(d.n);d.cores=Math.min(Math.max(8,d.cores),maxCores(d.n));
  d.base=Math.min(Math.max(100,d.base),mc);d.boost=Math.min(Math.max(d.base,d.boost),Math.round(mc*1.2));
@@ -231,8 +276,10 @@ function sell(){const size=marketSize(),v=vis(),items=[];
  return{rev,units}}
 
 function month(){if(S.over)return;S.t++;
- S.rp+=2+S.eng*4;S.age=S.age.map(a=>a+1);
- const wage=(S.eng*2500+S.mkt*2200)*wageMult(),rent=OFF[S.office].rent,int=S.debt*0.015+(S.money<0?-S.money*0.02:0);
+ S.age=S.age.map(a=>a+1);
+ S.proj.forEach(p=>{p.left--;if(p.left<=0){const r=RL.find(x=>x.id===p.id);S.tech[r.k]=Math.max(S.tech[r.k]||0,r.v);if(r.k==='n')S.age[r.v]=0;log(`Forschung fertig: ${r.name}! ${p.sci} Wissenschaftler ${p.sci===1?'ist':'sind'} wieder frei.`,'good','Res')}});
+ S.proj=S.proj.filter(p=>p.left>0);
+ const wage=(Math.max(0,S.eng-1)*2500+S.mkt*2200)*wageMult(),rent=OFF[S.office].rent,int=S.debt*0.015+(S.money<0?-S.money*0.02:0);
  S.ev.forEach(e=>{if(e.until===S.t&&e.k==='crypto'){S.ev.push({k:'crash',until:S.t+5});log('Krypto-Crash! Gebrauchte Mining-Karten fluten den Markt. Nachfrage −40 %.','bad','Event')}});
  S.ev=S.ev.filter(e=>e.until>S.t);
  if(S.t>6&&Math.random()<0.035)EVENTS[Math.floor(Math.random()*EVENTS.length)]();
@@ -365,8 +412,8 @@ const PAGES=[
  ${seg('finish','Oberfläche',[{v:0,t:'Matt'},{v:1,t:'Glänzend',s:'+1 CHF'},{v:2,t:'Metallic',s:'+5 CHF'}])}
  ${seg('form','Bauform',[{v:0,t:'Kompakt',s:'200 × 120 mm, max. 2 Lüfter'},{v:1,t:'Standard',s:'245 × 125 mm'},{v:2,t:'Lang',s:'310 × 137 mm, +10 % Kühlung'}])}
  ${seg('slots','Dicke',[{v:1,t:'1 Slot',s:'18 mm'},{v:2,t:'2 Slots',s:'39 mm, +15 % Kühlung'},{v:3,t:'3 Slots',s:'59 mm, +30 % Kühlung'}])}
- ${seg('backplate','Backplate',[{v:false,t:'Keine'},{v:true,t:'Metall-Backplate',s:'+6 CHF, sieht edel aus'}])}
- ${seg('rgb','RGB-Beleuchtung',[{v:0,t:'Aus'},{v:1,t:'Streifen',s:'+4 CHF'},{v:2,t:'Voll inkl. Lüfter',s:'+9 CHF'}],'Gamer lieben RGB')}`,
+ ${seg('backplate','Backplate',[{v:false,t:'Keine'},{v:true,t:'Metall-Backplate',s:S.tech.bp?'+6 CHF, sieht edel aus':'Forschung nötig',dis:!S.tech.bp}])}
+ ${seg('rgb','RGB-Beleuchtung',[{v:0,t:'Aus'},{v:1,t:'Streifen',s:S.tech.rgb>=1?'+4 CHF':'Forschung nötig',dis:S.tech.rgb<1},{v:2,t:'Voll inkl. Lüfter',s:S.tech.rgb>=2?'+9 CHF':'Forschung nötig',dis:S.tech.rgb<2}],'Gamer lieben RGB')}`,
  d=>{const mc=maxClock(d.n);return `<h2>2 · Chip</h2>${seg('n','Fertigung',NODES.slice(0,S.tech.n+1).map((v,i)=>({v:i,t:v+' nm',s:'Ausbeute '+Math.round(yieldOf(i)*100)+' %'})),'Neuer = stärker, alter = bessere Ausbeute')}
  ${rng('cores','Shader-Kerne',8,maxCores(d.n),Math.max(8,maxCores(d.n)/128),d.cores,'Mehr Kerne = mehr Leistung, aber teurer und heisser')}
  ${rng('base','Basistakt',100,mc,10,d.base)}
@@ -378,10 +425,10 @@ const PAGES=[
  ${rng('gbps','Speichertakt',g[0],g[1],+((g[1]-g[0])/20).toFixed(3),d.gbps,'Schnellerer Speicher kostet mehr')}
  <div id="memInfo"></div>`},
  d=>`<h2>4 · Kühlung & Strom</h2>${seg('cool','Kühler',COOL.slice(0,S.tech.c+1).map((c,i)=>({v:i,t:c.n,s:'+'+c.c+' CHF',dis:d.slots===1&&i>3})),d.slots===1&&S.tech.c>3?'Vapor Chamber und Wasser brauchen mind. 2 Slots':'')}
- ${seg('fans','Anzahl Lüfter',[0,1,2,3].map(n=>({v:n,t:n?n+'':'Keine',dis:(d.cool===0)!==(n===0)||(d.fanType===1&&n>1)||(d.form===0&&n>2)})))}
+ ${seg('fans','Anzahl Lüfter',[0,1,2,3].map(n=>({v:n,t:n?n+'':'Keine',dis:(d.cool===0)!==(n===0)||(d.fanType===1&&n>1)||(d.form===0&&n>2)||(n>2&&!S.tech.fan3),s:n>2&&!S.tech.fan3?'Forschung nötig':''})))}
  ${seg('fanType','Lüftertyp',[{v:0,t:'Axial',s:'kühl und leise'},{v:1,t:'Blower',s:'1 Radiallüfter, laut'}])}
- ${seg('paste','Wärmeleitpaste',[{v:0,t:'Standard'},{v:1,t:'Premium',s:'+8 %, +2 CHF'},{v:2,t:'Flüssigmetall',s:'+15 %, +6 CHF'}])}
- ${seg('conn','Stromanschluss',CONN.map((c,i)=>({v:i,t:c.n,s:'bis '+c.w+' W'})))}
+ ${seg('paste','Wärmeleitpaste',[{v:0,t:'Standard'},{v:1,t:'Premium',s:'+8 %, +2 CHF'},{v:2,t:'Flüssigmetall',s:S.tech.paste>=2?'+15 %, +6 CHF':'Forschung nötig',dis:S.tech.paste<2}])}
+ ${seg('conn','Stromanschluss',CONN.map((c,i)=>({v:i,t:c.n,s:i>S.tech.p?'Forschung nötig':'bis '+c.w+' W',dis:i>S.tech.p})))}
  <div id="coolInfo" style="display:grid;gap:10px"></div>`,
  d=>`<h2>5 · Anschlüsse</h2>${seg('hdmi','HDMI',[0,1,2].map(n=>({v:n,t:n+'×'})))}
  ${seg('dp','DisplayPort',[0,1,2,3,4].map(n=>({v:n,t:n+'×'})))}
@@ -414,10 +461,19 @@ function updLab(){if(!$('gpu'))return;const d=fix(S.draft),sp=spec(d),rel=Math.r
   $('dGo').textContent=`Launchen · ${chf(tot)}`;$('dGo').disabled=!canPay(tot)||full||!d.name.trim()||!(d.price>0);
   $('dHint').textContent=full?'Maximal 4 Karten gleichzeitig. Stelle eine unter Produkte ein.':!canPay(tot)?`Dein Kreditrahmen reicht nicht (bis −${fN(dispo())}). Wähle eine kleinere Stückzahl.`:S.money<tot?`Du gehst damit ins Minus: Kapital danach ${chf(S.money-tot)}. Auf den Minusbetrag zahlst du 2 % Zins pro Monat.`:''}}
 
-function resView(){return `<h2>Forschung <small class="num">· ${fN(S.rp)} Punkte, +${2+S.eng*4} pro Monat</small></h2><div class="grid2">${RES.map(r=>{const l=S.tech[r.k],mx=l>=r.max,c=r.cost(l);
- return `<div class="pan"><h3>${r.name}</h3><p class="mut" style="margin:4px 0 8px">${r.desc}</p><span class="tag">Jetzt: ${r.lab(l)}</span>
- <div class="btns">${mx?'<span class="ok">Maximum erreicht</span>':`<button data-act="research" data-v="${r.k}" ${S.rp<c?'disabled':''}>${r.lab(l+1)} erforschen · ${fN(c)} Pkt</button>`}</div></div>`}).join('')}</div>
- <p class="mut">Mehr Forschungspunkte bekommst du mit Ingenieuren (Tab Firma).</p>`}
+function resView(){const fr=freeSci(),Y=curYear(),full=S.eng+S.mkt>=OFF[S.office].cap;
+ const run=S.proj.map(p=>{const r=RL.find(x=>x.id===p.id),pc=(1-p.left/p.mo)*100;return `<div style="margin:8px 0"><div class="lh"><b>${r.name}</b><small>noch ${p.left} ${p.left===1?'Monat':'Monate'} · ${p.sci} Wissenschaftler</small></div><div class="meter"><i style="width:${Math.max(4,pc)}%;background:var(--cu)"></i></div></div>`}).join('');
+ const row=r=>{const run=S.proj.find(p=>p.id===r.id),lockY=r.year>Y,lockR=r.req&&!isDone(r.req);
+  let st;if(run)st=`<span class="tag" style="background:#3d3418;color:#ffe2b3">läuft · noch ${run.left} Mo</span>`;
+  else if(lockY)st=`<span class="tag">ab ${r.year}</span>`;
+  else if(lockR)st=`<span class="tag">zuerst ${r.req.name}</span>`;
+  else st=`<button class="pri" data-act="research" data-v="${r.id}" ${fr<r.sci?'disabled':''} style="min-height:40px">Starten</button>`;
+  return `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px dashed #22704f88;padding:8px 0"><div><b>${r.name}</b><br><small>${r.desc}</small><br><small class="num">${r.mo} ${r.mo===1?'Monat':'Monate'} · ${r.sci} Wissenschaftler${!run&&!lockY&&!lockR&&fr<r.sci?' · <span class="bad">zu wenig frei</span>':''}</small></div>${st}</div>`};
+ return `<h2>Forschung</h2><div class="grid2"><div class="pan"><h3>Wissenschaftler: ${S.eng}</h3><p class="mut" style="margin:4px 0">${fr} frei, ${S.eng-fr} forschen gerade. Jedes Projekt braucht seine Wissenschaftler, bis es fertig ist. Lohn ${chf(2500*wageMult())} pro Monat (du als Gründer arbeitest gratis).</p>
+ <div class="btns"><button data-act="hire" data-v="eng:1" ${full||!canPay(sciFee())?'disabled':''}>+1 einstellen · ${chf(sciFee())}</button><button data-act="hire" data-v="eng:-1" ${fr<1||S.eng<=1?'disabled':''}>−1 entlassen</button></div>${full?'<small class="bad">Kein Platz mehr: Zieh unter Firma in einen grösseren Standort.</small>':''}</div>
+ <div class="pan"><h3>Laufende Projekte</h3>${run||'<p class="mut" style="margin:4px 0">Gerade wird nichts erforscht.</p>'}</div></div>
+ <div class="grid2" style="margin-top:12px">${CATS.map(([c,nm,ds])=>{const it=RL.filter(r=>r.cat===c),done=it.filter(isDone),open=it.filter(r=>!isDone(r)),show=open.slice(0,3);
+  return `<div class="pan"><h3>${nm}</h3><p class="mut" style="margin:2px 0 6px">${ds}</p>${done.length?`<p style="margin:0 0 6px"><span class="ok">✓</span> <small>${done.map(r=>r.name).join(', ')}</small></p>`:''}${show.map(row).join('')}${open.length>3?`<small class="mut">… und ${open.length-3} weitere</small>`:''}${!open.length?'<p class="ok" style="margin:0">Alles erforscht.</p>':''}</div>`}).join('')}</div>`}
 
 function prodView(){if(!S.prods.length)return `<div class="pan"><h2>Noch keine Karten</h2><p>Entwirf im Labor deine erste Grafikkarte.</p><button class="pri" data-act="tab" data-v="lab">Zum Labor</button></div>`;
  const q1=rq(nice(marketSize()*0.05)),era=eraPerf();
@@ -445,8 +501,8 @@ function mktView(){const L=S.last,era=eraPerf();
 
 function firmView(){const o=OFF[S.office],nx=OFF[S.office+1],staff=S.eng+S.mkt,w=wageMult(),chunk=nice(20000*1.2**yrs()),maxD=chunk*5;
  const row=(k,lbl,wage,txt)=>`<div class="pan"><h3>${lbl}: ${S[k]}</h3><p class="mut" style="margin:4px 0">${txt} Lohn ${chf(wage*w)} pro Monat.</p>
- <div class="btns"><button data-act="hire" data-v="${k}:1" ${staff>=o.cap?'disabled':''}>+1 einstellen</button><button data-act="hire" data-v="${k}:5" ${staff+5>o.cap?'disabled':''}>+5</button><button data-act="hire" data-v="${k}:-1" ${S[k]<1?'disabled':''}>−1</button></div></div>`;
- return `<h2>Firma</h2><div class="grid2">${row('eng','Ingenieure',2500,'Je +4 Forschungspunkte pro Monat.')}${row('mkt','Marketing',2200,'Je +8 % Sichtbarkeit bei Kunden.')}
+ <div class="btns"><button data-act="hire" data-v="${k}:1" ${staff>=o.cap?'disabled':''}>+1 einstellen</button><button data-act="hire" data-v="${k}:5" ${staff+5>o.cap?'disabled':''}>+5</button><button data-act="hire" data-v="${k}:-1" ${(k==='eng'?S.eng<=1||freeSci()<1:S[k]<1)?'disabled':''}>−1</button></div></div>`;
+ return `<h2>Firma</h2><div class="grid2">${row('eng','Wissenschaftler',2500,`Forschen an neuen Technologien (Tab Forschung). Einstellen kostet einmalig ${chf(sciFee())}. Du als Gründer zählst mit und arbeitest gratis.`)}${row('mkt','Marketing',2200,'Je +8 % Sichtbarkeit bei Kunden.')}
  <div class="pan"><h3>Standort: ${o.n}</h3><p class="mut" style="margin:4px 0">${staff} von ${o.cap} Plätzen belegt · Miete ${chf(o.rent)} pro Monat.</p>
  ${nx?`<div class="btns"><button data-act="office" ${S.money<nx.cost?'disabled':''}>Umzug: ${nx.n} (${nx.cap} Plätze) · ${chf(nx.cost)}</button></div><small>Miete danach ${chf(nx.rent)} pro Monat.</small>`:'<p class="ok">Grösster Standort erreicht.</p>'}</div>
  <div class="pan"><h3>Bank</h3><p class="mut" style="margin:4px 0">Kreditrahmen: Du darfst bis ${chf(-dispo())} ins Minus (2 % Zins pro Monat auf den Minusbetrag). Unter ${chf(-dispo()*1.25)} bist du bankrott. Der Rahmen wächst mit der Zeit.</p><p class="mut" style="margin:4px 0">Bankkredit (günstiger, 1,5 % Zins): ${chf(S.debt)} Schulden.</p>
@@ -465,7 +521,7 @@ function updInst(){const on=!!instEvt&&!standalone();['instBtn','instBtn2'].forE
 function optView(){setTimeout(updInst,0);return `<h2>Einstellungen</h2>${optMsg?`<p class="pan" style="border-color:var(--cu);margin:0 0 12px">${esc(optMsg)}</p>`:''}<div class="grid2">
  <div class="pan ctl"><h3>Zeit</h3>
  <label class="fld"><span class="lh"><span>Dauer eines Monats bei ▶</span><b class="num" id="o_spm">${SET.spm.toLocaleString('de-CH')} s</b></span><input type="range" data-s="spm" min="0.5" max="6" step="0.5" value="${SET.spm}"><small>▶▶ ist 2× und ▶▶▶ 4× so schnell. Mit +1 springst du einen Monat weiter.</small></label>
- <div class="fld"><span>Automatisch pausieren, wenn …</span><div class="seg">${tog('apSold','eine Karte ausverkauft ist','zum Nachproduzieren')}${tog('apEvent','ein Ereignis passiert','Boom, Crash, Knappheit …')}${tog('apComp','die Konkurrenz launcht','neue Karte von Verdant/Crimson')}</div></div></div>
+ <div class="fld"><span>Automatisch pausieren, wenn …</span><div class="seg">${tog('apSold','eine Karte ausverkauft ist','zum Nachproduzieren')}${tog('apEvent','ein Ereignis passiert','Boom, Crash, Knappheit …')}${tog('apComp','die Konkurrenz launcht','neue Karte von Verdant/Crimson')}${tog('apRes','eine Forschung fertig ist','Wissenschaftler wieder frei')}</div></div></div>
  <div class="pan ctl"><h3>Spielstand</h3>
  <div class="seg">${tog('autosave','Automatisch speichern','jeden Monat und nach jeder Aktion')}</div>
  <div class="btns" style="margin:0"><button class="pri" data-act="saveNow">Jetzt speichern</button>${arm('newGame','Neues Spiel','Wirklich neu starten?')}</div>
@@ -482,7 +538,7 @@ function optView(){setTimeout(updInst,0);return `<h2>Einstellungen</h2>${optMsg?
 
 function render(full=true){$('date').textContent=dateStr();
  $('sMoney').textContent=chf(S.money);$('sMoney').className='num'+(S.money<0?' bad':'');$('sLim').textContent='Rahmen bis −'+fN(dispo());
- $('sRp').textContent=fN(S.rp);$('sRep').textContent=Math.round(S.rep)+' / 100';
+ $('sRp').textContent=freeSci()+' / '+S.eng;$('sRep').textContent=Math.round(S.rep)+' / 100';
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
  document.querySelectorAll('.speed button').forEach(b=>b.classList.toggle('on',+b.dataset.v===speed));
  if(tab==='lab'){if(full||!$('gpu')){lastSig='';$('view').innerHTML=labView();const st=document.querySelector('.steps .on');if(st)st.parentNode.parentNode.scrollLeft=st.offsetLeft-20}updLab()}
@@ -507,7 +563,7 @@ const ACT={
   try{navigator.clipboard.writeText(code).then(()=>{optMsg='Code kopiert. Füge ihn auf dem anderen Gerät unter Einstellungen ein.';render()},()=>{optMsg='Kopieren blockiert: Der Code steht im Feld, kopiere ihn von Hand.';render();$('impTxt').value=code})}catch(e){optMsg='Kopieren blockiert: Der Code steht im Feld, kopiere ihn von Hand.'}},
  importCode:()=>{try{const o=JSON.parse(decodeURIComponent(escape(atob($('impTxt').value.trim()))));if(typeof o.t!=='number'||!o.draft)throw 0;S=o;lastSig='';save(true);optMsg='Spielstand geladen ('+dateStr()+').'}catch(e){optMsg='Der Code ist ungültig.'}render()},
  wipeAll:()=>{if(armed!=='wipeAll'){armed='wipeAll';render();return}armed='';try{[SAVE,SETKEY,slotKey(1),slotKey(2),slotKey(3)].forEach(k=>localStorage.removeItem(k))}catch(e){}
-  SET={spm:1.8,apSold:true,apEvent:false,apComp:false,autosave:true};newGame();optMsg='Alle Daten gelöscht. Neues Spiel gestartet.';render()},
+  SET={spm:1.8,apSold:true,apEvent:false,apComp:false,apRes:false,autosave:true};newGame();optMsg='Alle Daten gelöscht. Neues Spiel gestartet.';render()},
  step:v=>{S.step=Math.max(0,Math.min(5,+v));render();window.scrollTo({top:0,behavior:'smooth'})},
  set:v=>{const i=v.indexOf('|'),f=v.slice(0,i),r=v.slice(i+1);S.draft[f]=r==='true'?true:r==='false'?false:r.startsWith('#')?r:+r;fix(S.draft);save();render()},
  launch:()=>{const d=fix(S.draft),sp=spec(d),dc=devCost(d),prod=d.qty*sp.cost;if(!canPay(dc+prod)||S.prods.length>=4||!d.name.trim())return;
@@ -515,21 +571,24 @@ const ACT={
   S.prods.push({...JSON.parse(JSON.stringify(d)),id:S.id++,name:d.name.trim(),price:Math.round(d.price),stock:got,sold:0,lastSold:0,miss:0,review:rv,restocks:10,r10:1});
   log(`Launch der ${d.name}! ${fN(got)} Karten im Lager, die Presse gibt ${rv}/100 Punkte.`,rv>=60?'good':rv<40?'bad':'');
   d.name='GX '+S.id*100;S.step=0;tab='prod';save();render()},
- research:k=>{const r=RES.find(x=>x.k===k),l=S.tech[k],c=r.cost(l);if(S.rp<c||l>=r.max)return;S.rp-=c;S.tech[k]++;
-  if(k==='n')S.age[S.tech.n]=0;log(`Forschung fertig: ${r.name} ${r.lab(l+1)}.`,'good');save();render()},
+ research:id=>{const r=RL.find(x=>x.id===id);if(!r||isDone(r)||S.proj.some(p=>p.id===id)||r.year>curYear()||(r.req&&!isDone(r.req))||freeSci()<r.sci)return;
+  S.proj.push({id,left:r.mo,mo:r.mo,sci:r.sci});log(`Forschung gestartet: ${r.name} (${r.mo} ${r.mo===1?'Monat':'Monate'}, ${r.sci} Wissenschaftler).`);save();render()},
  price:v=>{const[i,f]=v.split(':'),p=find(i);if(p){p.price=Math.max(1,Math.round(p.price*+f));save();render()}},
  order:i=>{const p=find(i);if(!p||!p.restocks)return;const q=p.rq||rq(nice(marketSize()*0.05)),c=q*spec(p).cost;if(!canPay(c))return;
   S.money-=c;S.spend+=c;p.restocks--;const got=Math.floor(q*yieldOf(p.n));p.stock+=got;
   log(`Nachproduktion der ${p.name}: ${fN(got)} brauchbare Karten (noch ${p.restocks}× möglich).`);save();render()},
  retire:i=>{S.prods=S.prods.filter(p=>p.id!==+i);save();render()},
- hire:v=>{const[k,n]=v.split(':');S[k]=Math.max(0,S[k]+ +n);if(S.eng+S.mkt>OFF[S.office].cap)S[k]-= +n;save();render()},
+ hire:v=>{const[k,ns]=v.split(':'),n=+ns;
+  if(n>0){if(S.eng+S.mkt+n>OFF[S.office].cap)return;if(k==='eng'){const fee=sciFee()*n;if(!canPay(fee))return;S.money-=fee}S[k]+=n}
+  else{if(k==='eng'&&(S.eng<=1||freeSci()<1))return;S[k]=Math.max(0,S[k]+n)}save();render()},
  office:()=>{const nx=OFF[S.office+1];if(nx&&S.money>=nx.cost){S.money-=nx.cost;S.office++;log(`Umzug in: ${nx.n}.`,'good');save();render()}},
  loan:()=>{const c=nice(20000*1.2**yrs());S.debt+=c;S.money+=c;save();render()},
  repay:()=>{const c=Math.min(nice(20000*1.2**yrs()),S.debt);if(S.money>=c){S.money-=c;S.debt-=c;save();render()}},
  reset:()=>{newGame();tab='lab';render()},
  close:()=>{$('modal').style.display='none'}};
 function newGame(){S=fresh();start();lastSig='';$('modal').style.display='none';save(true);setSpeed(1)}
-function start(){S.prods.forEach(p=>{if(!p.r10){p.r10=1;p.restocks+=8}});S.comps.forEach(c=>{if(!c.card&&c.next===0)release(c)});
+function start(){if(!S.proj){S.proj=[];S.eng=(S.eng||0)+1;S.tech=Object.assign({p:5,paste:2,fan3:1,bp:1,rgb:2},S.tech);delete S.rp}
+ S.tech=Object.assign({n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,bp:0,rgb:0},S.tech);S.prods.forEach(p=>{if(!p.r10){p.r10=1;p.restocks+=8}});S.comps.forEach(c=>{if(!c.card&&c.next===0)release(c)});
  if(!S.log.length)log('Willkommen in der Garage! Entwirf im Labor Schritt für Schritt deine erste Grafikkarte.','good')}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!ACT[b.dataset.act])return;
