@@ -1,0 +1,305 @@
+// ===== GPU Tycoon – Kern: Daten, Wirtschaft, Forschung, Zeit =====
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAVE='gpuTycoon.v2',SETKEY='gpuTycoon.settings';
+let S,tab='lab',speed=1,timer=null,armed='',lastSig='',dragging=false,pendingPause='',optMsg='',resTab='gpu';
+const SET_DEF={spm:1.8,apSold:true,apEvent:false,apComp:false,apRes:false,apDev:true,autosave:true};
+let SET=Object.assign({},SET_DEF);
+try{Object.assign(SET,JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){}
+const saveSet=()=>{try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}};
+
+// ---- Formatierung ----
+const fN=v=>{const a=Math.abs(v);return a>=1e9?(v/1e9).toLocaleString('de-CH',{maximumFractionDigits:2})+' Mrd.':a>=1e6?(v/1e6).toLocaleString('de-CH',{maximumFractionDigits:1})+' Mio.':Math.round(v).toLocaleString('de-CH')};
+const chf=v=>'CHF '+fN(v);
+const nice=v=>{const p=10**Math.floor(Math.log10(Math.max(v,1))),f=v/p;return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p};
+const rq=v=>{const p=10**Math.max(0,Math.floor(Math.log10(v))-1);return Math.round(v/p)*p};
+const fV=mb=>mb>=1024?(mb/1024).toLocaleString('de-CH')+' GB':mb+' MB';
+const shade=(h,f)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*f))).toString(16).padStart(2,'0')).join('');
+const isLight=h=>{const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return (r*.3+g*.59+b*.11)>150};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+// ---- Gemeinsame Daten ----
+const NODES=[180,130,90,65,45,28,14,7,5,3,2,1.4,1,0.7,0.5];
+const NODE_L=['180 nm','130 nm','90 nm','65 nm','45 nm','28 nm','14 nm','7 nm','5 nm','3 nm','2 nm','A14','A10','A7','A5'];
+const NODE_Y=[1998,2001,2004,2006,2008,2012,2016,2019,2022,2025,2027,2029,2032,2035,2039];
+const OFF=[{n:'Garage',cap:3,rent:0,cost:0},{n:'Büro',cap:10,rent:3000,cost:40000},{n:'Etage',cap:40,rent:15000,cost:300000},{n:'Campus',cap:150,rent:80000,cost:3000000},{n:'Forschungszentrum',cap:400,rent:350000,cost:25000000}];
+const MAXPROD=8;
+
+// ---- Forschung: Kategorien [Schlüssel, Name, Beschreibung, Gruppe] ----
+const CATS=[
+ ['n','Fertigung','Kleinere Strukturen für alle Chips: mehr Kerne, mehr Takt, weniger Strom.','both'],
+ ['a','Grafik-Architektur','Jede Generation: +25 % Leistung pro Kern und Takt.','gpu'],
+ ['m','Grafikspeicher','Schnellerer Speicher und mehr VRAM.','gpu'],
+ ['c','Kühlung','Kühler, Lüfter und Wärmeleitung.','gpu'],
+ ['p','Stromversorgung','Stärkere Stromanschlüsse für hungrige Grafikkarten.','gpu'],
+ ['x','Licht & Ausstattung','LEDs, Displays und Backplates, die Kunden lieben.','gpu'],
+ ['ca','CPU-Architektur','Jede Generation: +18 % Leistung pro Takt (IPC).','cpu'],
+ ['ci','Befehlssätze','Neue Befehle: +5 % Leistung pro Stufe.','cpu'],
+ ['cc','Kerne & Cache','Mehr Kerne, Multithreading, Chiplets und 3D-Cache.','cpu'],
+ ['cm','Speicher & PCIe','Arbeitsspeicher, Speicherkanäle und PCIe.','cpu'],
+ ['cg','Grafik & KI','Eingebaute Grafik und KI-Beschleuniger.','cpu'],
+ ['cx','Gehäuse & Kühler','Heatspreader und Box-Kühler.','cpu']];
+// [Kategorie, Schlüssel, Stufe, Name, Beschreibung, ab Jahr, Monate, Wissenschaftler]
+const RL=[
+ ['n','n',1,'130 nm','Kleinere Transistoren, deutlich mehr Kerne möglich.',2001,2,1],
+ ['n','n',2,'90 nm','Weniger Strom pro Kern.',2004,2,2],
+ ['n','n',3,'65 nm','Doppelt so viele Kerne auf gleicher Fläche.',2006,3,2],
+ ['n','n',4,'45 nm','Grosser Effizienzsprung.',2008,3,3],
+ ['n','n',5,'28 nm','Ein gewaltiger Sprung, hielt in echt viele Jahre.',2012,4,4],
+ ['n','n',6,'14 nm FinFET','3D-Transistoren: der grösste Sprung der Geschichte.',2016,5,5],
+ ['n','n',7,'7 nm','EUV-Belichtung, sehr dichte Chips.',2019,4,6],
+ ['n','n',8,'5 nm','Noch mehr Kerne bei gleichem Strom.',2022,4,8],
+ ['n','n',9,'3 nm','Die modernste Fertigung von heute.',2025,3,10],
+ ['n','n',10,'2 nm GAA','Gate-All-Around: Das Gate umschliesst den Kanal rundum.',2027,5,12],
+ ['n','n',11,'A14 (1,4 nm)','Strom kommt von der Rückseite des Chips.',2029,4,14],
+ ['n','n',12,'A10 (1 nm)','Übereinander gestapelte CFET-Transistoren.',2032,5,16],
+ ['n','n',13,'A7 (0,7 nm)','2D-Materialien statt reinem Silizium.',2035,5,18],
+ ['n','n',14,'A5 (0,5 nm)','Transistoren aus wenigen Atomlagen.',2039,5,20],
+ // Grafik-Architektur
+ ['a','a',1,'Hardware T&L','Die GPU berechnet Licht und Geometrie selbst.',1999,2,1],
+ ['a','a',2,'Programmierbare Shader','Entwickler können eigene Effekte schreiben.',2001,3,1],
+ ['a','a',3,'Shader Model 3.0','Komplexere Effekte und HDR.',2004,2,2],
+ ['a','a',4,'Unified Shader','Alle Kerne können alles: Revolution der GPU-Bauweise.',2006,5,3],
+ ['a','a',5,'GPU-Computing','Die Grafikkarte rechnet auch für die Wissenschaft.',2008,3,3],
+ ['a','a',6,'Tessellation','Feinere Geometrie in Spielen.',2010,2,4],
+ ['a','a',7,'Effizienz-Architektur','Viel mehr Leistung pro Watt.',2014,4,5],
+ ['a','a',8,'Raytracing-Kerne','Echtes Licht in Echtzeit, ein riesiger Sprung.',2018,5,7],
+ ['a','a',9,'KI-Kerne','Tensor-Kerne für KI-Upscaling und Rechenzentren.',2020,4,8],
+ ['a','a',10,'Chiplet-GPU','Die GPU wird aus mehreren Teilen zusammengesetzt.',2022,4,10],
+ ['a','a',11,'Neuronales Rendering','KI erzeugt einen Teil des Bildes.',2025,5,12],
+ ['a','a',12,'Pfad-Tracing-Kerne','Volles Pfad-Tracing in Echtzeit.',2027,4,13],
+ ['a','a',13,'KI-Frame-Generation','Mehrere Bilder pro berechnetem Bild.',2029,3,14],
+ ['a','a',14,'Neuronale Shader','Shader-Programme werden zu kleinen KI-Netzen.',2031,4,15],
+ ['a','a',15,'Photonische Verbindungen','Licht statt Kupfer zwischen den Chiplets.',2034,5,17],
+ ['a','a',16,'Holografisches Rendering','Bilder für 3D-Displays ohne Brille.',2037,5,18],
+ ['a','a',17,'Selbstoptimierende GPU','Der Chip passt seine Schaltung zur Laufzeit an.',2041,5,20],
+ ['a','a',18,'Quanten-Raytracing','Lichtberechnung mit Quanten-Beschleunigern.',2045,5,22],
+ // Grafikspeicher
+ ['m','m',1,'DDR','Doppelte Datenrate.',1999,2,1],
+ ['m','m',2,'GDDR3','Speicher speziell für Grafikkarten.',2004,3,2],
+ ['m','m',3,'GDDR5','Riesiger Bandbreiten-Sprung, bis 8 GB.',2008,4,3],
+ ['m','m',4,'GDDR6','Bis 16 GB und 20 Gbit/s.',2018,4,5],
+ ['m','m',5,'GDDR7','Bis 32 GB und 36 Gbit/s.',2025,3,8],
+ ['m','m',6,'GDDR7X','Bis 64 GB und 48 Gbit/s.',2028,3,10],
+ ['m','m',7,'GDDR8','Bis 128 GB und 72 Gbit/s.',2032,4,12],
+ ['m','m',8,'HBM-Next','Gestapelter Speicher direkt neben der GPU.',2036,4,15],
+ ['m','m',9,'Optischer Speicher','Daten werden mit Licht übertragen.',2041,5,18],
+ // Kühlung
+ ['c','c',2,'Kupfer-Kühlkörper','Kupfer leitet Wärme fast doppelt so gut wie Alu.',1999,1,1],
+ ['c','c',3,'Heatpipes','Wärmerohre verteilen die Hitze auf viele Lamellen.',2004,2,1],
+ ['c','fan3',1,'Drei-Lüfter-Design','Bis zu 3 Lüfter auf einer Karte.',2008,1,2],
+ ['c','c',4,'Vapor Chamber','Verdampfungskammer direkt auf dem Chip.',2008,3,3],
+ ['c','ft',2,'Ring-Lüfter','Ein Ring verbindet die Blattspitzen: mehr Druck, leiser.',2012,1,2],
+ ['c','c',5,'AIO-Wasserkühlung 240 mm','Pumpe und Radiator, fertig montiert.',2014,3,4],
+ ['c','paste',2,'Flüssigmetall','+15 % Kühlleistung.',2016,2,3],
+ ['c','c',6,'Vapor-Hybrid','Vapor Chamber und Heatpipes kombiniert.',2017,3,4],
+ ['c','c',7,'AIO-Wasserkühlung 360 mm','Grösserer Radiator für Top-Karten.',2019,3,5],
+ ['c','ft',3,'Flow-Through-Design','Ein Lüfter bläst durch die Karte hindurch.',2020,2,4],
+ ['c','paste',3,'Phasenwechsel-Pad','Schmilzt bei Hitze und füllt jede Lücke: +18 %.',2022,2,4],
+ ['c','c',8,'Thermoelektrische Kühlung','Peltier-Elemente pumpen Wärme aktiv weg.',2029,4,9],
+ ['c','ft',4,'Magnetlager-Lüfter','Schweben im Magnetfeld: fast lautlos.',2030,3,7],
+ ['c','paste',4,'Graphen-Pad','Leitet Wärme besser als Metall: +25 %.',2032,3,8],
+ ['c','c',9,'Graphen-Lamellen','Ultradünne Kühlrippen aus Graphen.',2034,4,12],
+ ['c','c',10,'Mikrofluid im Chip','Kühlkanäle direkt im Silizium.',2040,5,16],
+ // Strom
+ ['p','p',1,'6-Pin-Anschluss','Bis 150 W.',2003,1,1],
+ ['p','p',2,'2× 6-Pin','Bis 225 W.',2004,1,1],
+ ['p','p',3,'6+8-Pin','Bis 300 W.',2007,1,1],
+ ['p','p',4,'2× 8-Pin','Bis 375 W.',2009,2,2],
+ ['p','p',5,'3× 8-Pin','Bis 525 W.',2014,2,3],
+ ['p','p',6,'12V-2x6','Ein Stecker für bis zu 600 W.',2022,3,4],
+ ['p','p',7,'2× 12V-2x6','Bis 1200 W für Monster-Karten.',2025,2,6],
+ ['p','p',8,'48V-Stromschiene','Höhere Spannung, weniger Verlust: bis 2000 W.',2032,3,9],
+ ['p','p',9,'Direkt-Netzteil-Bus','Die Karte hängt direkt am Netzteil: bis 3200 W.',2038,4,12],
+ // Licht & Ausstattung
+ ['x','rgb',1,'Einfarbige LED','Ein leuchtendes Logo.',2004,1,1],
+ ['x','bp',1,'Metall-Backplate','Schützt die Platine und sieht edel aus.',2008,1,1],
+ ['x','rgb',2,'RGB-Streifen','Leuchtstreifen in allen Farben.',2014,1,1],
+ ['x','rgb',3,'ARGB adressierbar','Jede LED einzeln steuerbar, auch die Lüfter-Ringe.',2017,2,2],
+ ['x','rgb',4,'Infinity-Mirror','Spiegel-Effekt mit endlosen Lichtringen.',2020,2,3],
+ ['x','bp',2,'Flow-Through-Backplate','Luftschlitze: +5 % Kühlung.',2020,1,3],
+ ['x','rgb',5,'LCD-Display','Ein kleiner Bildschirm zeigt Temperatur und Logo.',2022,2,4],
+ ['x','bp',3,'Kohlefaser-Backplate','Leicht, stabil und edel.',2030,2,6],
+ ['x','rgb',6,'Holo-Projektion','Das Logo schwebt als Hologramm über der Karte.',2035,4,10],
+ // CPU-Architektur
+ ['ca','ca',1,'Besserer Out-of-Order-Kern','Befehle werden geschickter umsortiert.',1999,2,1],
+ ['ca','ca',2,'Lange Pipeline','Ermöglicht viel höhere Taktraten.',2001,2,1],
+ ['ca','ca',3,'Breite Kerne','Mehr Befehle pro Takt: ein Riesensprung.',2006,5,2],
+ ['ca','ca',4,'Integrierter Speicher-Controller','Der RAM wird direkt vom Prozessor angesteuert.',2008,3,2],
+ ['ca','ca',5,'Ring-Bus','Schnelle Verbindung zwischen Kernen und Cache.',2011,3,3],
+ ['ca','ca',6,'Neue Kern-Generation','Komplett neu entworfen: +50 % pro Takt.',2017,5,4],
+ ['ca','ca',7,'Breitere Decoder','Mehr Befehle gleichzeitig dekodieren.',2020,3,5],
+ ['ca','ca',8,'Kern-Redesign','Grössere Puffer und bessere Sprungvorhersage.',2024,4,6],
+ ['ca','ca',9,'Rückseitige Stromversorgung','Mehr Platz für Signale im Chip.',2026,4,8],
+ ['ca','ca',10,'KI-Sprungvorhersage','Ein kleines neuronales Netz rät Sprünge.',2029,3,9],
+ ['ca','ca',11,'3D-gestapelte Kerne','Logik in mehreren Lagen übereinander.',2033,5,12],
+ ['ca','ca',12,'Neuromorphe Einheiten','Recheneinheiten nach dem Vorbild des Gehirns.',2038,5,14],
+ ['ca','ca',13,'Photonischer Kern-Bus','Kerne sprechen über Licht miteinander.',2043,5,16],
+ // Befehlssätze
+ ['ci','isa',1,'SSE','Mehrere Zahlen mit einem Befehl rechnen.',1999,1,1],
+ ['ci','isa',2,'SSE2','Doppelte Genauigkeit für SSE.',2001,1,1],
+ ['ci','isa',3,'64 Bit','Mehr als 4 GB Arbeitsspeicher: ein grosser Schritt.',2003,4,2],
+ ['ci','isa',4,'SSE4','Schnellere Medienbearbeitung.',2007,1,1],
+ ['ci','isa',5,'AVX','256-Bit-Vektoren.',2011,2,2],
+ ['ci','isa',6,'AVX2','Ganzzahlen und FMA in 256 Bit.',2013,2,2],
+ ['ci','isa',7,'AVX-512','512-Bit-Vektoren für Profis.',2017,3,3],
+ ['ci','isa',8,'KI-Befehle','Matrix-Befehle für KI direkt im Kern.',2023,2,4],
+ ['ci','isa',9,'AVX-1024','1024-Bit-Vektoren.',2030,3,7],
+ ['ci','isa',10,'Quanten-Befehle','Steuerung von Quanten-Beschleunigern.',2040,4,12],
+ // Kerne & Cache
+ ['cc','smt',1,'Multithreading (SMT)','Jeder Kern bearbeitet 2 Threads: +25 % Multi-Core.',2002,2,1],
+ ['cc','mc',1,'Dual-Core','Zwei Kerne auf einem Chip.',2005,3,1],
+ ['cc','mc',2,'Quad-Core','Bis zu 4 Kerne.',2007,3,2],
+ ['cc','mc',3,'6 Kerne','Bis zu 6 Kerne.',2010,2,2],
+ ['cc','mc',4,'8 Kerne','Bis zu 8 Kerne.',2011,2,3],
+ ['cc','chip',1,'Chiplet-CPU','Mehrere kleine Chips statt einem grossen: billiger bei vielen Kernen.',2017,4,3],
+ ['cc','mc',5,'12 Kerne','Bis zu 12 Kerne.',2017,2,3],
+ ['cc','mc',6,'16 Kerne','Bis zu 16 Kerne.',2019,2,4],
+ ['cc','hyb',1,'Hybrid-Kerne','Zusätzliche sparsame Effizienz-Kerne.',2021,3,4],
+ ['cc','vc',1,'3D-Cache','Ein Cache-Chip auf den Kernen: dreifacher L3.',2022,3,4],
+ ['cc','mc',7,'24 Kerne','Bis zu 24 Kerne.',2022,3,4],
+ ['cc','mc',8,'32 Kerne','Bis zu 32 Kerne.',2025,3,5],
+ ['cc','mc',9,'48 Kerne','Bis zu 48 Kerne.',2028,3,6],
+ ['cc','mc',10,'64 Kerne','Bis zu 64 Kerne.',2031,3,7],
+ ['cc','mc',11,'96 Kerne','Bis zu 96 Kerne.',2035,4,9],
+ ['cc','mc',12,'128 Kerne','Bis zu 128 Kerne.',2038,4,11],
+ ['cc','mc',13,'192 Kerne','Bis zu 192 Kerne.',2042,4,13],
+ ['cc','mc',14,'256 Kerne','Bis zu 256 Kerne.',2046,5,15],
+ // Speicher & PCIe
+ ['cm','cmem',1,'DDR-Controller','Doppelte Datenrate.',2000,1,1],
+ ['cm','cmem',2,'DDR2-Controller','Schnellerer Arbeitsspeicher.',2004,2,1],
+ ['cm','pcie',1,'PCIe 1.0','Ersetzt AGP, doppelte Bandbreite.',2004,2,1],
+ ['cm','cmem',3,'DDR3-Controller','Weniger Strom, mehr Tempo.',2007,2,2],
+ ['cm','pcie',2,'PCIe 2.0','Doppelte Bandbreite.',2007,1,1],
+ ['cm','ch',1,'Quad-Channel','Bis zu 4 Speicherkanäle.',2008,2,2],
+ ['cm','pcie',3,'PCIe 3.0','Doppelte Bandbreite.',2011,2,2],
+ ['cm','cmem',4,'DDR4-Controller','Grosser Sprung bei Tempo und Grösse.',2014,3,3],
+ ['cm','ch',2,'Octa-Channel','Bis zu 8 Speicherkanäle.',2017,3,3],
+ ['cm','pcie',4,'PCIe 4.0','Doppelte Bandbreite.',2019,2,3],
+ ['cm','cmem',5,'DDR5-Controller','Doppelte Bandbreite.',2021,3,4],
+ ['cm','pcie',5,'PCIe 5.0','Doppelte Bandbreite.',2021,2,3],
+ ['cm','ch',3,'12-Kanal','Bis zu 12 Speicherkanäle.',2025,3,5],
+ ['cm','pcie',6,'PCIe 6.0','Neue Signaltechnik PAM4.',2026,3,5],
+ ['cm','cmem',6,'DDR6-Controller','Doppelte Bandbreite.',2028,3,6],
+ ['cm','pcie',7,'PCIe 7.0','Doppelte Bandbreite.',2030,3,6],
+ ['cm','cmem',7,'DDR7-Controller','Doppelte Bandbreite.',2034,3,8],
+ ['cm','pcie',8,'PCIe 8.0','Doppelte Bandbreite.',2035,3,8],
+ ['cm','cmem',8,'Optischer RAM','Arbeitsspeicher mit Lichtverbindung.',2041,4,12],
+ // Grafik & KI
+ ['cg','igpu',1,'Basis-Grafik','Bild ohne Grafikkarte.',2010,2,2],
+ ['cg','igpu',2,'Gaming-iGPU','Genug für einfache Spiele.',2018,3,3],
+ ['cg','npu',1,'KI-Beschleuniger 10 TOPS','Erste NPU im Prozessor.',2023,2,3],
+ ['cg','npu',2,'NPU 50 TOPS','Genug für lokale KI-Assistenten.',2025,2,4],
+ ['cg','igpu',3,'Raytracing-iGPU','Raytracing ohne Grafikkarte.',2026,3,5],
+ ['cg','npu',3,'NPU 200 TOPS','Grosse KI-Modelle lokal.',2029,3,6],
+ ['cg','npu',4,'NPU 1000 TOPS','Rechenzentrum im Prozessor.',2035,4,9],
+ // Gehäuse & Kühler
+ ['cx','ihs',1,'Verlöteter Heatspreader','Indium statt Paste unter dem Deckel: +3 %.',2011,1,1],
+ ['cx','box',2,'Turm-Kühler RGB','Ein leuchtender Box-Kühler.',2017,1,1],
+ ['cx','ihs',2,'Flüssigmetall-Heatspreader','+5 % Dauerleistung.',2021,2,2],
+ ['cx','box',3,'Mini-AIO im Karton','Eine kleine Wasserkühlung liegt bei.',2030,2,3],
+ ['cx','ihs',3,'Diamant-Heatspreader','Bester Wärmeleiter der Welt: +9 %.',2033,3,6]
+].map((r,i)=>({id:'r'+i,cat:r[0],k:r[1],v:r[2],name:r[3],desc:r[4],year:r[5],mo:r[6],sci:r[7]}));
+RL.forEach(r=>{r.req=RL.filter(q=>q.k===r.k&&q.v<r.v).sort((a,b)=>b.v-a.v)[0]||null;r.group=CATS.find(c=>c[0]===r.cat)[3]});
+const TECH0={n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,ft:1,bp:0,rgb:0,ca:0,isa:0,mc:0,smt:0,chip:0,hyb:0,vc:0,cmem:0,ch:0,pcie:0,igpu:0,npu:0,ihs:0,box:1};
+const lvlAt=(k,Y)=>RL.filter(r=>r.k===k&&r.year<=Y).reduce((a,r)=>Math.max(a,r.v),TECH0[k]||0);
+
+// ---- Zeit & Geld ----
+const yrs=()=>S.t/12,curYear=()=>1998+Math.floor(S.t/12);
+const isDone=r=>(S.tech[r.k]||0)>=r.v;
+const busySci=()=>S.proj.reduce((a,p)=>a+p.sci,0),freeSci=()=>S.eng-busySci();
+const wageMult=()=>1.03**yrs();
+const sciFee=()=>Math.round(3000*wageMult()/100)*100;
+const resCost=r=>Math.round(r.sci*r.mo*1200*wageMult()/100)*100;
+const dispo=()=>Math.round(30000*1.18**yrs()/1000)*1000;
+const canPay=c=>S.money-c>=-dispo();
+const evOn=k=>S.ev.some(e=>e.k===k);
+const yieldOf=n=>Math.min(0.95,0.55+0.04*(S.age[n]||0));
+const vis=()=>(0.2+S.rep/90)*(1+0.06*S.mkt);
+const noiseLbl=n=>n<32?'leise':n<42?'mittel':'laut';
+
+// ---- Produkttypen (werden in gpu.js und cpu.js gefüllt) ----
+const TYPES={};
+const market=t=>{const T=TYPES[t],y=yrs();let m=T.mBase*T.mGrow**y;
+ if(t==='gpu'){if(evOn('crypto'))m*=2.2;if(evOn('crash'))m*=0.6}
+ if(S.t>=300)m*=t==='gpu'?1.3:1.15;return m};
+const refPrice=t=>TYPES[t].pBase*TYPES[t].pGrow**yrs();
+const eraPerf=t=>{const T=TYPES[t];return T.spec(T.comp()).perf};
+const value=(t,pf,pr)=>(pf/eraPerf(t))**1.4/(pr/refPrice(t))**2.2;
+const qMax=t=>Math.max(500,nice(market(t)*0.6));
+const qFrom=(t,i)=>rq(10*(qMax(t)/10)**(i/100));
+const qIdx=(t,q)=>clamp(Math.round(100*Math.log(Math.max(10,q)/10)/Math.log(qMax(t)/10)),0,100);
+const prodsOf=t=>S.prods.filter(p=>(p.type||'gpu')===t);
+function review(t,d,price){const T=TYPES[t],sp=T.spec(d),v=value(t,sp.perf,price)*sp.appeal;
+ const best=Math.max(0.01,...S.comps.filter(c=>c.type===t&&c.card).map(c=>value(t,T.spec(c.card).perf*c.card.q,c.card.price)));
+ let sc=55+30*Math.log2(v/best)+8*Math.log2(sp.perf/eraPerf(t))+(sp.penalty||0);
+ return clamp(Math.round(sc),5,99)}
+
+// ---- Nachrichten ----
+function dateStr(){const M=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];return M[S.t%12]+' '+(1998+Math.floor(S.t/12))}
+function log(x,k='',cat=''){if(cat&&SET['ap'+cat]&&speed)pendingPause=x;S.log.unshift({x,k,d:dateStr()});S.log.length=Math.min(S.log.length,10)}
+
+// ---- Konkurrenz ----
+function release(c){const T=TYPES[c.type];c.gen++;const d=T.comp(c),q=0.9+Math.random()*0.25+(share(c.type)>0.35?0.12:0);
+ c.card={...d,q,name:c.pre+' '+(T.compName?T.compName(c):c.gen*100),price:Math.round(T.spec(d).cost*T.markup*q)};c.next=S.t+18+Math.floor(Math.random()*12);
+ if(S.t>0)log(`${c.name} bringt ${T.art} ${c.card.name} für ${chf(c.card.price)} heraus.`,'','Comp')}
+const EVENTS=[
+ ()=>{S.ev.push({k:'crypto',until:S.t+6});log('Krypto-Boom! Miner kaufen alle Grafikkarten: Nachfrage ×2,2 für 6 Monate.','good','Event')},
+ ()=>{S.ev.push({k:'short',until:S.t+6});log('Chip-Knappheit! Chips und Speicher 50 % teurer für 6 Monate.','bad','Event')},
+ ()=>{S.rep=Math.min(100,S.rep+6);log('Ein Tech-Youtuber lobt deine Firma. Ruf +6.','good','Event')},
+ ()=>{if(!S.prods.length)return;S.rep=Math.max(0,S.rep-8);log('Treiber-Bug! Abstürze in Spielen. Ruf −8.','bad','Event')},
+ ()=>{if(!prodsOf('cpu').length)return;S.rep=Math.max(0,S.rep-6);log('Sicherheitslücke in deinen CPUs entdeckt! Ruf −6.','bad','Event')}];
+
+// ---- Verkauf ----
+function sell(t){const T=TYPES[t],size=market(t),v=vis(),items=[];
+ S.comps.forEach(c=>{if(c.type===t&&c.card)items.push({who:c.name,s:value(t,T.spec(c.card).perf*c.card.q,c.card.price)})});
+ prodsOf(t).forEach(p=>{if(p.dev>0)return;const sp=T.spec(p);items.push({who:'Du',p,s:value(t,sp.perf,p.price)*v*sp.appeal*(sp.hot?0.7:1)})});
+ const tot=1+items.reduce((a,b)=>a+b.s,0),units={};let rev=0;
+ items.forEach(it=>{let n=Math.round(size*it.s/tot);
+  if(it.p){const p=it.p,sold=Math.min(n,p.stock);if(n>sold&&p.stock>0)log(`${T.art2} ${p.name} ist ausverkauft!`+(p.restocks?' Du kannst nachproduzieren.':''),'bad','Sold');
+   p.stock-=sold;p.lastSold=sold;p.miss=n-sold;p.sold+=sold;rev+=sold*p.price;n=sold}
+  units[it.who]=(units[it.who]||0)+n});
+ return{rev,units}}
+
+// ---- Ziele ----
+const share=t=>{const u=S.last&&S.last.units&&S.last.units[t];if(!u)return 0;const tot=Object.values(u).reduce((a,b)=>a+b,0);return tot?(u.Du||0)/tot:0};
+const GOALS=[
+ ['first','Erste eigene Grafikkarte verkauft',()=>prodsOf('gpu').some(p=>p.sold>0)],
+ ['m1','1 Mio. CHF Kapital',()=>S.money>=1e6],
+ ['cpu1','Erste eigene CPU verkauft',()=>prodsOf('cpu').some(p=>p.sold>0)],
+ ['g25','25 % Marktanteil bei Grafikkarten',()=>share('gpu')>=0.25],
+ ['c25','25 % Marktanteil bei CPUs',()=>share('cpu')>=0.25],
+ ['m100','100 Mio. CHF Kapital',()=>S.money>=1e8],
+ ['g50','Grafikkarten-Marktführer (50 %)',()=>share('gpu')>=0.5],
+ ['c50','CPU-Marktführer (50 %)',()=>share('cpu')>=0.5],
+ ['b1','1 Mrd. CHF Kapital',()=>S.money>=1e9],
+ ['all','Alles erforscht',()=>RL.every(isDone)],
+ ['b100','100 Mrd. CHF Kapital',()=>S.money>=1e11]];
+
+// ---- Ein Monat vergeht ----
+function month(){if(S.over)return;S.t++;
+ S.age=S.age.map(a=>a+1);
+ S.proj.forEach(p=>{p.left--;if(p.left<=0){const r=RL.find(x=>x.id===p.id);S.tech[r.k]=Math.max(S.tech[r.k]||0,r.v);if(r.k==='n')S.age[r.v]=0;log(`Forschung fertig: ${r.name}! ${p.sci} Wissenschaftler ${p.sci===1?'ist':'sind'} wieder frei.`,'good','Res')}});
+ S.proj=S.proj.filter(p=>p.left>0);
+ S.prods.forEach(p=>{const T=TYPES[p.type||'gpu'];
+  if(p.inc){p.stock+=p.inc;p.inc=0}
+  if(p.dev>0){p.dev--;if(p.dev===0){p.stock+=Math.floor(p.firstQty*yieldOf(p.n));p.review=review(p.type,p,p.price);S.rep+=(p.review-S.rep)*0.3;
+   log(`${T.art2} ${p.name} ist fertig entwickelt und im Handel! Die Presse gibt ${p.review}/100.`,p.review>=60?'good':p.review<40?'bad':'','Dev')}}});
+ const wage=(Math.max(0,S.eng-1)*2500+S.mkt*2200)*wageMult(),rent=OFF[S.office].rent,int=S.debt*0.015+(S.money<0?-S.money*0.025:0);
+ S.ev.forEach(e=>{if(e.until===S.t&&e.k==='crypto'){S.ev.push({k:'crash',until:S.t+5});log('Krypto-Crash! Gebrauchte Mining-Karten fluten den Markt. Nachfrage −40 %.','bad','Event')}});
+ S.ev=S.ev.filter(e=>e.until>S.t);
+ if(S.t>6&&Math.random()<0.035)EVENTS[Math.floor(Math.random()*EVENTS.length)]();
+ if(S.t===300)log('KI-Boom! Rechenzentren wollen Rechenleistung. Nachfrage dauerhaft höher.','good','Event');
+ S.comps.forEach(c=>{const T=TYPES[c.type],sh=share(c.type);if(sh>0.35&&c.next>S.t+8){c.next=S.t+4+Math.floor(Math.random()*5);log(`${c.name} reagiert auf deinen Erfolg und beschleunigt das nächste Modell.`,'bad','Comp')}
+  if(S.t>=c.next)release(c);else if(c.card)c.card.price=Math.max(Math.round(T.spec(c.card).cost*1.2),Math.round(c.card.price*(sh>0.35?0.97:0.985)))});
+ const units={},revT={};let rev=0;Object.keys(TYPES).forEach(t=>{const r=sell(t);units[t]=r.units;revT[t]=r.rev;rev+=r.rev});
+ const cost=wage+rent+int;
+ S.money+=rev-cost;S.rep+=(10-S.rep)*0.01;
+ S.last={rev,revT,run:cost,prod:S.spend,units};S.spend=0;
+ GOALS.forEach(([id,nm,ok])=>{if(!S.goals.includes(id)&&ok()){S.goals.push(id);log(`Ziel erreicht: ${nm}!`,'good','Event')}});
+ if(S.money<-dispo()*1.25){S.over=true;modal('Bankrott','Deine Firma ist pleite. '+dateStr()+' war Schluss.',[['Neues Spiel','reset']])}
+ save();if(pendingPause){pendingPause='';setSpeed(0);log('Automatisch pausiert (siehe Einstellungen).')}render(false)}
+
+// ---- Speichern ----
+function save(force){if(!SET.autosave&&!force)return;try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+function load(){try{const j=localStorage.getItem(SAVE);if(j)return JSON.parse(j)}catch(e){}return null}

@@ -1,6 +1,6 @@
 // GPU Tycoon Service Worker: lädt immer zuerst die neueste Version, offline aus dem Speicher.
-const CACHE='gpu-tycoon-v1';
-const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon.svg','./icons/favicon-32.png'];
+const CACHE='gpu-tycoon-v3';
+const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon.svg','./icons/favicon-32.png','./js/core.js','./js/gpu.js','./js/cpu.js','./js/ui.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
