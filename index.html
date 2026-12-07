@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GPU Tycoon</title>
+<meta name="theme-color" content="#082419">
+<meta name="description" content="Baue deine eigene Grafikkarten-Firma auf – von der Garage 1998 bis zum Chip-Giganten.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GPU Tycoon">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +46,7 @@ nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0}
 nav button{flex:none}nav button.on{border-color:var(--cu);color:var(--cu)}
 </style>
 <header class="top"><div class="wrap">
-  <div class="brand"><h1>GPU Tycoon</h1><span id="date" class="num mut"></span></div>
+  <div class="brand"><h1>GPU Tycoon</h1><span id="date" class="num mut"></span><button id="instBtn" data-act="install" hidden style="min-height:34px;padding:0 10px;font-size:13px;align-self:center">⬇ App installieren</button></div>
   <div class="stats">
     <div><small>Kapital</small><b id="sMoney" class="num"></b><small id="sLim"></small></div>
     <div><small>Forschung</small><b id="sRp" class="num"></b></div>
@@ -445,7 +455,14 @@ const slotKey=n=>'gpuTycoon.slot'+n;
 function slotInfo(n){try{const j=localStorage.getItem(slotKey(n));if(j)return JSON.parse(j).meta}catch(e){}return null}
 const tog=(k,label,sub)=>`<button data-act="opt" data-v="${k}" aria-pressed="${!!SET[k]}"><span>${label}</span><small>${sub}</small></button>`;
 const arm=(key,label,confirm,cls='')=>`<button class="${cls}" data-act="${key.split(':')[0]}" data-v="${key.split(':')[1]||''}" ${armed===key?'style="border-color:var(--bad);color:var(--bad)"':''}>${armed===key?confirm:label}</button>`;
-function optView(){return `<h2>Einstellungen</h2>${optMsg?`<p class="pan" style="border-color:var(--cu);margin:0 0 12px">${esc(optMsg)}</p>`:''}<div class="grid2">
+let instEvt=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;
+function instText(){if(standalone())return 'Läuft bereits als App. Updates kommen automatisch beim nächsten Öffnen.';if(instEvt)return 'Installiere GPU Tycoon als App auf deinem Gerät: eigenes Icon, eigenes Fenster, läuft auch offline.';
+ const ua=navigator.userAgent;if(/iPhone|iPad|iPod/.test(ua))return 'iPhone/iPad: In Safari auf „Teilen“ tippen und dann „Zum Home-Bildschirm“ wählen.';
+ if(/Android/.test(ua))return 'Android: In Chrome oben rechts auf ⋮ tippen und „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.';
+ if(!location.hostname.endsWith('github.io'))return 'Installieren geht über die Webseite kevinspillmann2-arch.github.io/gpu-tycoon.';
+ return 'Desktop: In Chrome oder Edge rechts in der Adressleiste auf das Installieren-Symbol klicken (Bildschirm mit Pfeil). In Safari am Mac: Ablage → „Zum Dock hinzufügen“.'}
+function updInst(){const on=!!instEvt&&!standalone();['instBtn','instBtn2'].forEach(id=>{if($(id))$(id).hidden=!on});if($('instInfo'))$('instInfo').textContent=instText()}
+function optView(){setTimeout(updInst,0);return `<h2>Einstellungen</h2>${optMsg?`<p class="pan" style="border-color:var(--cu);margin:0 0 12px">${esc(optMsg)}</p>`:''}<div class="grid2">
  <div class="pan ctl"><h3>Zeit</h3>
  <label class="fld"><span class="lh"><span>Dauer eines Monats bei ▶</span><b class="num" id="o_spm">${SET.spm.toLocaleString('de-CH')} s</b></span><input type="range" data-s="spm" min="0.5" max="6" step="0.5" value="${SET.spm}"><small>▶▶ ist 2× und ▶▶▶ 4× so schnell. Mit +1 springst du einen Monat weiter.</small></label>
  <div class="fld"><span>Automatisch pausieren, wenn …</span><div class="seg">${tog('apSold','eine Karte ausverkauft ist','zum Nachproduzieren')}${tog('apEvent','ein Ereignis passiert','Boom, Crash, Knappheit …')}${tog('apComp','die Konkurrenz launcht','neue Karte von Verdant/Crimson')}</div></div></div>
@@ -458,6 +475,8 @@ function optView(){return `<h2>Einstellungen</h2>${optMsg?`<p class="pan" style=
  <div class="btns" style="margin:0"><button data-act="exportCode">Code kopieren</button></div>
  <textarea id="impTxt" rows="3" placeholder="Code hier einfügen" style="width:100%;font:14px monospace;border-radius:10px;border:1px solid var(--line);background:#0a2a1e;color:var(--ink);padding:8px"></textarea>
  <div class="btns" style="margin:0"><button data-act="importCode">Code laden</button></div></div>
+ <div class="pan ctl"><h3>Als App installieren</h3><p class="mut" style="margin:0" id="instInfo"></p>
+ <div class="btns" style="margin:0"><button class="pri" data-act="install" id="instBtn2" hidden>App installieren</button></div></div>
  <div class="pan ctl"><h3>Daten löschen</h3><p class="mut" style="margin:0">Löscht den aktuellen Spielstand, alle 3 Slots und die Einstellungen in diesem Browser.</p>
  <div class="btns" style="margin:0">${arm('wipeAll','Alles löschen','Wirklich ALLES löschen?')}</div></div></div>`}
 
@@ -477,6 +496,7 @@ const ACT={
  tab:v=>{tab=v;optMsg='';render()},speed:v=>setSpeed(+v),
  stepMonth:()=>{if(speed)setSpeed(0);month()},
  opt:k=>{SET[k]=!SET[k];saveSet();if(k==='autosave'&&SET.autosave)save();render()},
+ install:async()=>{if(!instEvt)return;instEvt.prompt();try{const r=await instEvt.userChoice;if(r.outcome==='accepted'){log('GPU Tycoon wurde als App installiert.','good')}}catch(e){}instEvt=null;updInst();render(false)},
  saveNow:()=>{save(true);optMsg='Gespeichert ('+dateStr()+').';render()},
  newGame:()=>{if(armed!=='newGame'){armed='newGame';render();return}armed='';newGame();optMsg='Neues Spiel gestartet.';render()},
  slotSave:n=>{const m=slotInfo(n);if(m&&armed!=='slotSave:'+n){armed='slotSave:'+n;render();return}armed='';
@@ -524,6 +544,11 @@ document.addEventListener('pointerdown',e=>{if(e.target.type==='range')dragging=
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{dragging=false}));
 
 S=load()||fresh();start();render();setSpeed(S.over?0:1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;updInst()});
+addEventListener('appinstalled',()=>{instEvt=null;updInst()});
+if('serviceWorker' in navigator&&location.hostname.endsWith('github.io')){const hadCtl=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});
+ let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||!hadCtl)return;reloaded=true;save(true);location.reload()})}
+updInst();
 }
 </script>
 </body></html>
