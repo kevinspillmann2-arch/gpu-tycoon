@@ -22,6 +22,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const NODES=[180,130,90,65,45,28,14,7,5,3,2,1.4,1,0.7,0.5];
 const NODE_L=['180 nm','130 nm','90 nm','65 nm','45 nm','28 nm','14 nm','7 nm','5 nm','3 nm','2 nm','A14','A10','A7','A5'];
 const NODE_Y=[1998,2001,2004,2006,2008,2012,2016,2019,2022,2025,2027,2029,2032,2035,2039];
+const LABS=[1,2,4,8,16];
 const OFF=[{n:'Garage',cap:3,rent:0,cost:0},{n:'Büro',cap:10,rent:3000,cost:40000},{n:'Etage',cap:40,rent:15000,cost:300000},{n:'Campus',cap:150,rent:80000,cost:3000000},{n:'Forschungszentrum',cap:400,rent:350000,cost:25000000}];
 const MAXPROD=8;
 
@@ -36,9 +37,19 @@ const CATS=[
  ['ca','CPU-Architektur','Jede Generation: +18 % Leistung pro Takt (IPC).','cpu'],
  ['ci','Befehlssätze','Neue Befehle: +5 % Leistung pro Stufe.','cpu'],
  ['cc','Kerne & Cache','Mehr Kerne, Multithreading, Chiplets und 3D-Cache.','cpu'],
- ['cm','Speicher & PCIe','Arbeitsspeicher, Speicherkanäle und PCIe.','cpu'],
+ ['std','Standards','RAM-Generationen und PCIe: wichtig für CPU, RAM, SSD und Mainboard.','both'],
+ ['cm','Speicherkanäle','Mehr Kanäle für Kerne-Monster.','cpu'],
  ['cg','Grafik & KI','Eingebaute Grafik und KI-Beschleuniger.','cpu'],
- ['cx','Gehäuse & Kühler','Heatspreader und Box-Kühler.','cpu']];
+ ['cx','Gehäuse & Kühler','Heatspreader und Box-Kühler.','cpu'],
+ ['rd','RAM-Chips','Höhere Speicherdichte: grössere Module.','ram'],
+ ['rx','Takt & Timings','Übertaktungsprofile und schärfere Timings.','ram'],
+ ['rh','RAM-Kühlung & Licht','Heatspreader, Lüfter, RGB und Displays.','ram'],
+ ['sn','NAND-Flash','Speicherzellen und gestapelte 3D-Lagen.','ssd'],
+ ['sc','SSD-Controller','Schnittstellen, Kanäle und Cache.','ssd'],
+ ['sk','SSD-Bauform & Kühlung','Formfaktoren und Kühlung.','ssd'],
+ ['mv','Stromversorgung','Spannungswandler für starke CPUs.','mb'],
+ ['mi','Board-Anschlüsse','USB, Netzwerk und WLAN.','mb'],
+ ['mx','Board-Ausstattung','Formfaktoren, Audio und Extras.','mb']];
 // [Kategorie, Schlüssel, Stufe, Name, Beschreibung, ab Jahr, Monate, Wissenschaftler]
 const RL=[
  ['n','n',1,'130 nm','Kleinere Transistoren, deutlich mehr Kerne möglich.',2001,2,1],
@@ -166,25 +177,25 @@ const RL=[
  ['cc','mc',13,'192 Kerne','Bis zu 192 Kerne.',2042,4,13],
  ['cc','mc',14,'256 Kerne','Bis zu 256 Kerne.',2046,5,15],
  // Speicher & PCIe
- ['cm','cmem',1,'DDR-Controller','Doppelte Datenrate.',2000,1,1],
- ['cm','cmem',2,'DDR2-Controller','Schnellerer Arbeitsspeicher.',2004,2,1],
- ['cm','pcie',1,'PCIe 1.0','Ersetzt AGP, doppelte Bandbreite.',2004,2,1],
- ['cm','cmem',3,'DDR3-Controller','Weniger Strom, mehr Tempo.',2007,2,2],
- ['cm','pcie',2,'PCIe 2.0','Doppelte Bandbreite.',2007,1,1],
+ ['std','cmem',1,'DDR-Controller','Doppelte Datenrate.',2000,1,1],
+ ['std','cmem',2,'DDR2-Controller','Schnellerer Arbeitsspeicher.',2004,2,1],
+ ['std','pcie',1,'PCIe 1.0','Ersetzt AGP, doppelte Bandbreite.',2004,2,1],
+ ['std','cmem',3,'DDR3-Controller','Weniger Strom, mehr Tempo.',2007,2,2],
+ ['std','pcie',2,'PCIe 2.0','Doppelte Bandbreite.',2007,1,1],
  ['cm','ch',1,'Quad-Channel','Bis zu 4 Speicherkanäle.',2008,2,2],
- ['cm','pcie',3,'PCIe 3.0','Doppelte Bandbreite.',2011,2,2],
- ['cm','cmem',4,'DDR4-Controller','Grosser Sprung bei Tempo und Grösse.',2014,3,3],
+ ['std','pcie',3,'PCIe 3.0','Doppelte Bandbreite.',2011,2,2],
+ ['std','cmem',4,'DDR4-Controller','Grosser Sprung bei Tempo und Grösse.',2014,3,3],
  ['cm','ch',2,'Octa-Channel','Bis zu 8 Speicherkanäle.',2017,3,3],
- ['cm','pcie',4,'PCIe 4.0','Doppelte Bandbreite.',2019,2,3],
- ['cm','cmem',5,'DDR5-Controller','Doppelte Bandbreite.',2021,3,4],
- ['cm','pcie',5,'PCIe 5.0','Doppelte Bandbreite.',2021,2,3],
+ ['std','pcie',4,'PCIe 4.0','Doppelte Bandbreite.',2019,2,3],
+ ['std','cmem',5,'DDR5-Controller','Doppelte Bandbreite.',2021,3,4],
+ ['std','pcie',5,'PCIe 5.0','Doppelte Bandbreite.',2021,2,3],
  ['cm','ch',3,'12-Kanal','Bis zu 12 Speicherkanäle.',2025,3,5],
- ['cm','pcie',6,'PCIe 6.0','Neue Signaltechnik PAM4.',2026,3,5],
- ['cm','cmem',6,'DDR6-Controller','Doppelte Bandbreite.',2028,3,6],
- ['cm','pcie',7,'PCIe 7.0','Doppelte Bandbreite.',2030,3,6],
- ['cm','cmem',7,'DDR7-Controller','Doppelte Bandbreite.',2034,3,8],
- ['cm','pcie',8,'PCIe 8.0','Doppelte Bandbreite.',2035,3,8],
- ['cm','cmem',8,'Optischer RAM','Arbeitsspeicher mit Lichtverbindung.',2041,4,12],
+ ['std','pcie',6,'PCIe 6.0','Neue Signaltechnik PAM4.',2026,3,5],
+ ['std','cmem',6,'DDR6-Controller','Doppelte Bandbreite.',2028,3,6],
+ ['std','pcie',7,'PCIe 7.0','Doppelte Bandbreite.',2030,3,6],
+ ['std','cmem',7,'DDR7-Controller','Doppelte Bandbreite.',2034,3,8],
+ ['std','pcie',8,'PCIe 8.0','Doppelte Bandbreite.',2035,3,8],
+ ['std','cmem',8,'Optischer RAM','Arbeitsspeicher mit Lichtverbindung.',2041,4,12],
  // Grafik & KI
  ['cg','igpu',1,'Basis-Grafik','Bild ohne Grafikkarte.',2010,2,2],
  ['cg','igpu',2,'Gaming-iGPU','Genug für einfache Spiele.',2018,3,3],
@@ -198,11 +209,75 @@ const RL=[
  ['cx','box',2,'Turm-Kühler RGB','Ein leuchtender Box-Kühler.',2017,1,1],
  ['cx','ihs',2,'Flüssigmetall-Heatspreader','+5 % Dauerleistung.',2021,2,2],
  ['cx','box',3,'Mini-AIO im Karton','Eine kleine Wasserkühlung liegt bei.',2030,2,3],
- ['cx','ihs',3,'Diamant-Heatspreader','Bester Wärmeleiter der Welt: +9 %.',2033,3,6]
+ ['cx','ihs',3,'Diamant-Heatspreader','Bester Wärmeleiter der Welt: +9 %.',2033,3,6],
+ // RAM
+ ['rd','rd',2,'256-MB-Module','Doppelt so viele Bits pro Chip.',2000,1,1],
+ ['rd','rd',3,'512-MB-Module','',2002,2,1],['rd','rd',4,'1-GB-Module','',2004,2,1],['rd','rd',5,'2-GB-Module','',2006,2,2],
+ ['rd','rd',6,'4-GB-Module','',2008,3,2],['rd','rd',7,'8-GB-Module','',2011,3,3],['rd','rd',8,'16-GB-Module','',2014,3,3],
+ ['rd','rd',9,'32-GB-Module','',2018,3,4],['rd','rd',10,'48-GB-Module','Nicht-binäre Chipgrössen.',2023,2,4],['rd','rd',11,'64-GB-Module','',2025,3,5],
+ ['rd','rd',12,'128-GB-Module','Gestapelte DRAM-Chips.',2028,4,6],['rd','rd',13,'256-GB-Module','',2033,4,8],['rd','rd',14,'512-GB-Module','',2040,5,11],
+ ['rx','rl',1,'Chip-Selektion','Nur die besten Chips: schärfere Timings möglich.',2005,1,1],
+ ['rx','rx',1,'XMP-Profile','Übertaktung ab Werk, ein Klick im BIOS.',2007,2,1],
+ ['rx','rx',2,'XMP 2.0','Stabilere Profile, noch höherer Takt.',2013,1,2],
+ ['rx','rl',2,'Spitzen-Chips','Die schnellsten DRAM-Chips der Welt.',2016,2,2],
+ ['rx','rx',3,'EXPO & XMP 3.0','+5 % über dem Standard-Maximum.',2022,2,3],
+ ['rx','rx',4,'Takttreiber-Module (CUDIMM)','Ein Chip auf dem Modul stabilisiert den Takt: +12 %.',2024,3,4],
+ ['rx','rx',5,'Optische Signale','Licht statt Kupfer zum Prozessor: +20 %.',2036,4,9],
+ ['rh','rh',1,'Alu-Heatspreader','Kühlt und sieht gut aus.',2003,1,1],
+ ['rh','rh',2,'Hoher Kühlkörper','Mehr Fläche für Übertakter.',2008,1,1],
+ ['rh','rh',3,'RAM-Lüfter','Ein kleiner Lüfter über den Modulen.',2011,1,2],
+ ['rh','rh',4,'RGB-Lichtleiste','Leuchtende RAM-Riegel.',2016,1,2],
+ ['rh','rh',5,'Mini-Display','Ein kleines Display zeigt Takt und Temperatur.',2030,3,6],
+ // SSD
+ ['sn','ssd',1,'Flash-SSD','Speicher ohne bewegliche Teile: eine neue Produktlinie.',2007,4,2],
+ ['sn','nand',2,'TLC-Zellen','3 Bit pro Zelle: billiger pro GB.',2010,2,2],
+ ['sn','lay',1,'3D-NAND 24 Lagen','Zellen werden übereinander gestapelt.',2013,4,3],
+ ['sn','lay',2,'48 Lagen','',2016,2,3],['sn','lay',3,'96 Lagen','',2018,2,4],
+ ['sn','nand',3,'QLC-Zellen','4 Bit pro Zelle: riesige SSDs, weniger haltbar.',2018,3,3],
+ ['sn','lay',4,'176 Lagen','',2020,3,4],['sn','lay',5,'232 Lagen','',2022,3,5],['sn','lay',6,'300 Lagen','',2025,3,6],
+ ['sn','nand',4,'PLC-Zellen','5 Bit pro Zelle.',2027,3,6],
+ ['sn','lay',7,'500 Lagen','',2028,4,7],['sn','lay',8,'1000 Lagen','',2032,4,9],['sn','lay',9,'2000 Lagen','',2038,5,12],
+ ['sc','sata3',1,'SATA III','600 MB/s statt 300 MB/s.',2009,1,1],
+ ['sc','sch',1,'8-Kanal-Controller','Doppelt so viele Flash-Kanäle.',2012,2,2],
+ ['sc','nvme',1,'NVMe-Protokoll','SSDs direkt über PCIe: viel schneller als SATA.',2015,3,3],
+ ['sc','hmb',1,'Host Memory Buffer','Günstige SSDs nutzen den RAM des PCs als Cache.',2016,1,2],
+ ['sc','sch',2,'16-Kanal-Controller','Für extrem schnelle SSDs.',2026,3,6],
+ ['sk','m2',1,'M.2-Formfaktor','Kaugummi-grosse SSDs direkt aufs Mainboard.',2013,2,2],
+ ['sk','skc',1,'Kupfer-Label','Ein Kupferaufkleber verteilt die Wärme.',2014,1,1],
+ ['sk','skc',2,'SSD-Kühlkörper','Verhindert Drosselung bei schnellen SSDs.',2019,1,2],
+ ['sk','skc',3,'Aktive SSD-Kühlung','Kühlkörper mit Mini-Lüfter.',2021,2,3],
+ // Mainboard
+ ['mv','vrm',1,'6 Phasen','Mehr Spannungswandler, mehr Strom für die CPU.',2004,1,1],
+ ['mv','mos',1,'DrMOS','Integrierte Leistungsstufen: 30 A pro Phase.',2009,2,1],
+ ['mv','vrm',2,'8 Phasen','',2008,1,1],['mv','vrm',3,'12 Phasen','',2012,2,2],['mv','mos',2,'40-A-Leistungsstufen','',2013,2,2],
+ ['mv','vrm',4,'16 Phasen','',2016,2,3],['mv','mos',3,'50-A-Leistungsstufen','',2016,2,2],['mv','mos',4,'60-A-Leistungsstufen','',2018,2,3],
+ ['mv','vrm',5,'20 Phasen','',2020,2,3],['mv','mos',5,'70-A-Leistungsstufen','',2020,2,3],['mv','vrm',6,'24 Phasen','',2024,3,4],
+ ['mv','mos',6,'90-A-Leistungsstufen','',2025,3,5],['mv','vrm',7,'30 Phasen','',2030,3,6],['mv','mos',7,'GaN-Leistungsstufen','110 A pro Phase dank Galliumnitrid.',2030,3,7],
+ ['mv','mos',8,'SiC-Leistungsstufen','150 A pro Phase.',2037,4,9],
+ ['mi','usb',1,'USB 2.0','40-mal schneller als USB 1.1.',2000,1,1],['mi','lan',1,'Gigabit-LAN','1 Gbit/s Netzwerk.',2003,1,1],
+ ['mi','wifi',1,'WiFi 4','WLAN direkt auf dem Board.',2009,2,1],['mi','usb',2,'USB 3.0','5 Gbit/s.',2010,2,2],['mi','wifi',2,'WiFi 5','',2014,2,2],
+ ['mi','usb',3,'USB 3.2','20 Gbit/s.',2017,2,2],['mi','lan',2,'2,5-Gbit-LAN','',2019,1,2],['mi','wifi',3,'WiFi 6','',2019,2,3],
+ ['mi','usb',4,'USB4','40 Gbit/s mit Thunderbolt.',2021,2,3],['mi','lan',3,'10-Gbit-LAN','',2023,2,3],['mi','wifi',4,'WiFi 7','',2024,2,3],
+ ['mi','wifi',5,'WiFi 8','',2028,3,5],['mi','usb',5,'USB5','80 Gbit/s.',2029,3,6],['mi','lan',4,'25-Gbit-LAN','',2030,3,5],
+ ['mi','wifi',6,'WiFi 9','',2035,3,7],['mi','lan',5,'100-Gbit-LAN','',2040,4,8],
+ ['mx','eatx',1,'E-ATX-Boards','Riesige Boards mit 8 RAM-Slots.',2008,1,2],['mx','aud',1,'HiFi-Audio','Besserer Soundchip mit eigenen Kondensatoren.',2008,1,1],
+ ['mx','bios',1,'BIOS-Flashback & Debug-LEDs','Fehler finden ohne Profi.',2015,1,1],['mx','aud',2,'Studio-DAC','Audiophiler Klang direkt vom Board.',2016,2,2],
+ ['mx','armor',1,'Stahl-PCIe-Slots','Halten schwere Grafikkarten.',2016,1,1],['mx','mrgb',1,'Board-RGB','Leuchtende Abdeckungen.',2016,1,1],
+ ['mx','ioc',1,'Integrierte I/O-Blende','Schon vormontiert.',2017,1,1],['mx','mrgb',2,'ARGB-Anschlüsse','Steuert alle Lichter im PC.',2018,1,1]
 ].map((r,i)=>({id:'r'+i,cat:r[0],k:r[1],v:r[2],name:r[3],desc:r[4],year:r[5],mo:r[6],sci:r[7]}));
 RL.forEach(r=>{r.req=RL.filter(q=>q.k===r.k&&q.v<r.v).sort((a,b)=>b.v-a.v)[0]||null;r.group=CATS.find(c=>c[0]===r.cat)[3]});
-const TECH0={n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,ft:1,bp:0,rgb:0,ca:0,isa:0,mc:0,smt:0,chip:0,hyb:0,vc:0,cmem:0,ch:0,pcie:0,igpu:0,npu:0,ihs:0,box:1};
+const TECH0={n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,ft:1,bp:0,rgb:0,ca:0,isa:0,mc:0,smt:0,chip:0,hyb:0,vc:0,cmem:0,ch:0,pcie:0,igpu:0,npu:0,ihs:0,box:1,
+ rd:1,rx:0,rl:0,rh:0,ssd:0,nand:1,lay:0,sata3:0,sch:0,hmb:0,nvme:0,m2:0,skc:0,vrm:0,mos:0,usb:0,lan:0,wifi:0,eatx:0,aud:0,armor:0,bios:0,mrgb:0,ioc:0};
 const lvlAt=(k,Y)=>RL.filter(r=>r.k===k&&r.year<=Y).reduce((a,r)=>Math.max(a,r.v),TECH0[k]||0);
+
+// ---- 3D-Helfer (isometrisch, für CPU/SSD/Mainboard) ----
+function iso(cx,cy,s,W,H){const P=(x,y,z)=>[cx+((x-W/2)-(y-H/2))*0.866*s,cy+((x-W/2)+(y-H/2))*0.5*s-z*s];
+ const pt=(x,y,z)=>{const p=P(x,y,z);return p[0].toFixed(1)+' '+p[1].toFixed(1)};
+ const poly=(a,fill,ex='')=>`<path d="M${a.map(q=>pt(q[0],q[1],q[2])).join(' L')}Z" fill="${fill}" ${ex}/>`;
+ const box=(x,y,w,h,z0,z1,top,s1,s2,ex='')=>poly([[x,y+h,z0],[x+w,y+h,z0],[x+w,y+h,z1],[x,y+h,z1]],s1||shade0(top,0.55))+poly([[x+w,y,z0],[x+w,y+h,z0],[x+w,y+h,z1],[x+w,y,z1]],s2||shade0(top,0.72))+poly([[x,y,z1],[x+w,y,z1],[x+w,y+h,z1],[x,y+h,z1]],top,ex);
+ const txt=(x,y,z,k,lines,fill,anchor='start')=>{const o=P(x,y,z);return `<g transform="matrix(${(0.866*s*k).toFixed(3)} ${(0.5*s*k).toFixed(3)} ${(-0.866*s*k).toFixed(3)} ${(0.5*s*k).toFixed(3)} ${o[0].toFixed(1)} ${o[1].toFixed(1)})" font-family="Chakra Petch,sans-serif" fill="${fill}" text-anchor="${anchor}">`+lines.map(([t,yy,fz,fw])=>`<text x="0" y="${yy}" font-size="${fz}" font-weight="${fw||600}">${t}</text>`).join('')+`</g>`};
+ return{P,pt,poly,box,txt}}
+const shade0=(c,f)=>c.startsWith('#')&&c.length===7?shade(c,f):'#222';
 
 // ---- Zeit & Geld ----
 const yrs=()=>S.t/12,curYear=()=>1998+Math.floor(S.t/12);
@@ -210,17 +285,19 @@ const isDone=r=>(S.tech[r.k]||0)>=r.v;
 const busySci=()=>S.proj.reduce((a,p)=>a+p.sci,0),freeSci=()=>S.eng-busySci();
 const wageMult=()=>1.03**yrs();
 const sciFee=()=>Math.round(3000*wageMult()/100)*100;
-const resCost=r=>Math.round(r.sci*r.mo*1200*wageMult()/100)*100;
-const dispo=()=>Math.round(30000*1.18**yrs()/1000)*1000;
+const resCost=r=>Math.round(r.sci*r.mo*1500*wageMult()/100)*100;
+const maxProj=()=>LABS[S.office]||1;
+const dispo=()=>Math.round(Math.max(15000*1.06**yrs(),1.5*(S.revAvg||0))/1000)*1000;
+const loanMax=()=>Math.round(Math.max(20000,2*(S.revAvg||0))/1000)*1000;
 const canPay=c=>S.money-c>=-dispo();
 const evOn=k=>S.ev.some(e=>e.k===k);
 const yieldOf=n=>Math.min(0.95,0.55+0.04*(S.age[n]||0));
-const vis=()=>(0.2+S.rep/90)*(1+0.06*S.mkt);
+const vis=()=>(0.2+S.rep/90)*(1+0.12*Math.sqrt(S.mkt));
 const noiseLbl=n=>n<32?'leise':n<42?'mittel':'laut';
 
 // ---- Produkttypen (werden in gpu.js und cpu.js gefüllt) ----
 const TYPES={};
-const market=t=>{const T=TYPES[t],y=yrs();let m=T.mBase*T.mGrow**y;
+const market=t=>{const T=TYPES[t],y=yrs();let m=T.mFn?T.mFn(y):T.mBase*T.mGrow**y;if(!m)return 0;
  if(t==='gpu'){if(evOn('crypto'))m*=2.2;if(evOn('crash'))m*=0.6}
  if(S.t>=300)m*=t==='gpu'?1.3:1.15;return m};
 const refPrice=t=>TYPES[t].pBase*TYPES[t].pGrow**yrs();
@@ -240,7 +317,7 @@ function dateStr(){const M=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Se
 function log(x,k='',cat=''){if(cat&&SET['ap'+cat]&&speed)pendingPause=x;S.log.unshift({x,k,d:dateStr()});S.log.length=Math.min(S.log.length,10)}
 
 // ---- Konkurrenz ----
-function release(c){const T=TYPES[c.type];c.gen++;const d=T.comp(c),q=0.9+Math.random()*0.25+(share(c.type)>0.35?0.12:0);
+function release(c){const T=TYPES[c.type];c.gen++;const d=T.comp(c),q=0.9+Math.random()*0.25+share(c.type)*0.45;
  c.card={...d,q,name:c.pre+' '+(T.compName?T.compName(c):c.gen*100),price:Math.round(T.spec(d).cost*T.markup*q)};c.next=S.t+18+Math.floor(Math.random()*12);
  if(S.t>0)log(`${c.name} bringt ${T.art} ${c.card.name} für ${chf(c.card.price)} heraus.`,'','Comp')}
 const EVENTS=[
@@ -251,12 +328,12 @@ const EVENTS=[
  ()=>{if(!prodsOf('cpu').length)return;S.rep=Math.max(0,S.rep-6);log('Sicherheitslücke in deinen CPUs entdeckt! Ruf −6.','bad','Event')}];
 
 // ---- Verkauf ----
-function sell(t){const T=TYPES[t],size=market(t),v=vis(),items=[];
+function sell(t){const T=TYPES[t],size=market(t),v=vis(),items=[];if(!size)return{rev:0,units:{}};
  S.comps.forEach(c=>{if(c.type===t&&c.card)items.push({who:c.name,s:value(t,T.spec(c.card).perf*c.card.q,c.card.price)})});
  prodsOf(t).forEach(p=>{if(p.dev>0)return;const sp=T.spec(p);items.push({who:'Du',p,s:value(t,sp.perf,p.price)*v*sp.appeal*(sp.hot?0.7:1)})});
  const tot=1+items.reduce((a,b)=>a+b.s,0),units={};let rev=0;
  items.forEach(it=>{let n=Math.round(size*it.s/tot);
-  if(it.p){const p=it.p,sold=Math.min(n,p.stock);if(n>sold&&p.stock>0)log(`${T.art2} ${p.name} ist ausverkauft!`+(p.restocks?' Du kannst nachproduzieren.':''),'bad','Sold');
+  if(it.p){const p=it.p,sold=Math.min(n,p.stock);if(n>sold&&p.stock>0)log(`${T.art2} ${p.name} ist ausverkauft!`+' Du kannst nachproduzieren.','bad','Sold');
    p.stock-=sold;p.lastSold=sold;p.miss=n-sold;p.sold+=sold;rev+=sold*p.price;n=sold}
   units[it.who]=(units[it.who]||0)+n});
  return{rev,units}}
@@ -273,6 +350,10 @@ const GOALS=[
  ['g50','Grafikkarten-Marktführer (50 %)',()=>share('gpu')>=0.5],
  ['c50','CPU-Marktführer (50 %)',()=>share('cpu')>=0.5],
  ['b1','1 Mrd. CHF Kapital',()=>S.money>=1e9],
+ ['ram1','Ersten RAM verkauft',()=>prodsOf('ram').some(p=>p.sold>0)],
+ ['mb1','Erstes Mainboard verkauft',()=>prodsOf('mb').some(p=>p.sold>0)],
+ ['ssd1','Erste SSD verkauft',()=>prodsOf('ssd').some(p=>p.sold>0)],
+ ['allm','In allen 5 Märkten über 25 %',()=>['gpu','cpu','ram','ssd','mb'].every(t=>share(t)>=0.25)],
  ['all','Alles erforscht',()=>RL.every(isDone)],
  ['b100','100 Mrd. CHF Kapital',()=>S.money>=1e11]];
 
@@ -285,7 +366,7 @@ function month(){if(S.over)return;S.t++;
   if(p.inc){p.stock+=p.inc;p.inc=0}
   if(p.dev>0){p.dev--;if(p.dev===0){p.stock+=Math.floor(p.firstQty*yieldOf(p.n));p.review=review(p.type,p,p.price);S.rep+=(p.review-S.rep)*0.3;
    log(`${T.art2} ${p.name} ist fertig entwickelt und im Handel! Die Presse gibt ${p.review}/100.`,p.review>=60?'good':p.review<40?'bad':'','Dev')}}});
- const wage=(Math.max(0,S.eng-1)*2500+S.mkt*2200)*wageMult(),rent=OFF[S.office].rent,int=S.debt*0.015+(S.money<0?-S.money*0.025:0);
+ const wage=(Math.max(0,S.eng-1)*2500+S.mkt*2200)*wageMult(),rent=OFF[S.office].rent,int=S.debt*0.02+(S.money<0?-S.money*0.03:0);
  S.ev.forEach(e=>{if(e.until===S.t&&e.k==='crypto'){S.ev.push({k:'crash',until:S.t+5});log('Krypto-Crash! Gebrauchte Mining-Karten fluten den Markt. Nachfrage −40 %.','bad','Event')}});
  S.ev=S.ev.filter(e=>e.until>S.t);
  if(S.t>6&&Math.random()<0.035)EVENTS[Math.floor(Math.random()*EVENTS.length)]();
@@ -293,11 +374,11 @@ function month(){if(S.over)return;S.t++;
  S.comps.forEach(c=>{const T=TYPES[c.type],sh=share(c.type);if(sh>0.35&&c.next>S.t+8){c.next=S.t+4+Math.floor(Math.random()*5);log(`${c.name} reagiert auf deinen Erfolg und beschleunigt das nächste Modell.`,'bad','Comp')}
   if(S.t>=c.next)release(c);else if(c.card)c.card.price=Math.max(Math.round(T.spec(c.card).cost*1.2),Math.round(c.card.price*(sh>0.35?0.97:0.985)))});
  const units={},revT={};let rev=0;Object.keys(TYPES).forEach(t=>{const r=sell(t);units[t]=r.units;revT[t]=r.rev;rev+=r.rev});
- const cost=wage+rent+int;
- S.money+=rev-cost;S.rep+=(10-S.rep)*0.01;
- S.last={rev,revT,run:cost,prod:S.spend,units};S.spend=0;
+ const cost=wage+rent+int,pre=rev-cost-S.spend,tax=pre>0?pre*0.25:0;
+ S.money+=rev-cost-tax;S.taxLast=tax;S.rep+=(10-S.rep)*0.01;
+ S.last={rev,revT,run:cost,prod:S.spend,units,tax};S.spend=0;S.revAvg=(S.revAvg||0)*0.8+rev*0.2;
  GOALS.forEach(([id,nm,ok])=>{if(!S.goals.includes(id)&&ok()){S.goals.push(id);log(`Ziel erreicht: ${nm}!`,'good','Event')}});
- if(S.money<-dispo()*1.25){S.over=true;modal('Bankrott','Deine Firma ist pleite. '+dateStr()+' war Schluss.',[['Neues Spiel','reset']])}
+ if(S.money<-dispo()*1.5){S.over=true;modal('Bankrott','Deine Firma ist pleite. '+dateStr()+' war Schluss.',[['Neues Spiel','reset']])}
  save();if(pendingPause){pendingPause='';setSpeed(0);log('Automatisch pausiert (siehe Einstellungen).')}render(false)}
 
 // ---- Speichern ----

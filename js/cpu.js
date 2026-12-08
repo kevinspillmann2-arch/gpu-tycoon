@@ -130,7 +130,7 @@ function cpuSum(d,sp){const c=cpuSpec(cpuComp()),rel=Math.round(sp.perf/c.perf*1
 function cpuInfo(d,sp){
  if($('cmemInfo'))$('cmemInfo').innerHTML=`<p class="mut" style="margin:0">Speicher-Bandbreite: <b>${fN(sp.bw)} GB/s</b>. ${(cbw(d)/craw(d).mt)/cRef()<0.8?'<span class="bad">Zu wenig für so viele Kerne, mehr Kanäle helfen.</span>':'Passt zu deinen Kernen.'}</p>`;
  if($('cpuPow'))$('cpuPow').innerHTML=meter('Verbrauch vs. TDP',sp.power,d.tdp,`${fN(sp.power)} / ${fN(d.tdp)} W`,sp.pw<1)}
-TYPES.cpu={key:'cpu',label:'CPU',plural:'CPUs',art:'die CPU',art2:'Die CPU',unit:'CPU',
+TYPES.cpu={key:'cpu',tech:k=>`${NODE_L[k.n]} · ${k.cores} Kerne · ${(k.boost/1000).toLocaleString('de-CH',{maximumFractionDigits:2})} GHz · ${k.tdp} W`,label:'CPU',plural:'CPUs',art:'die CPU',art2:'Die CPU',unit:'CPU',
  mBase:4000,mGrow:1.11,pBase:150,pGrow:1.035,markup:2.2,
  spec:cpuSpec,comp:cpuComp,fix:cpuFix,draw:(d,sp,name,uid)=>drawCPU(d,sp,name,uid),pages:cpuPages,
  steps:['Kerne & Takt','Cache & Aufbau','Speicher & PCIe','Grafik & KI','Strom & Gehäuse','Produktion & Preis'],

@@ -2,7 +2,7 @@
 const MEMS=['SDR','DDR','GDDR3','GDDR5','GDDR6','GDDR7','GDDR7X','GDDR8','HBM-Next','Optisch'];
 const MEMMAX=[64,256,1024,8192,16384,32768,65536,131072,262144,524288],MEMC=[600,250,50,10,5,4,3,2.2,1.6,1];
 const GB=[[0.1,0.2],[0.2,0.5],[0.7,2],[3.5,8],[12,20],[24,36],[36,48],[48,72],[72,110],[110,180]],BUS=[64,128,192,256,384,512];
-const COOL=[{n:'Passiv',cap:25,c:3,mode:'passive'},{n:'Alu-Kühlkörper',cap:56,c:5,mode:'fan'},{n:'Kupfer-Kühlkörper',cap:90,c:12,mode:'fan'},{n:'Heatpipes',cap:160,c:25,mode:'fan'},{n:'Vapor Chamber',cap:260,c:45,mode:'fan',slots:2},{n:'AIO 240 mm',cap:400,c:80,mode:'water',slots:2},{n:'Vapor-Hybrid',cap:480,c:95,mode:'fan',slots:2},{n:'AIO 360 mm',cap:640,c:130,mode:'water',slots:2},{n:'Thermoelektrisch',cap:850,c:180,mode:'tec',slots:2},{n:'Graphen-Lamellen',cap:1100,c:220,mode:'graphene',slots:2},{n:'Mikrofluid',cap:1500,c:300,mode:'micro',slots:2}];
+const COOL=[{n:'Passiv',cap:25,c:3,mode:'passive'},{n:'Alu-Kühlkörper',cap:56,c:5,mode:'fan'},{n:'Kupfer-Kühlkörper',cap:90,c:12,mode:'fan'},{n:'Heatpipes',cap:160,c:25,mode:'fan'},{n:'Vapor Chamber',cap:260,c:45,mode:'fan',slots:2},{n:'AIO 240 mm',cap:400,c:80,mode:'water',slots:2},{n:'Vapor-Hybrid',cap:480,c:95,mode:'fan',slots:2},{n:'AIO 360 mm',cap:640,c:130,mode:'water',slots:2},{n:'Thermoelektrisch',cap:850,c:180,mode:'tec',slots:2},{n:'Graphen-Lamellen',cap:1100,c:220,mode:'graphene',slots:2},{n:'Mikrofluid-Block + 360 mm',cap:1500,c:300,mode:'micro',slots:2}];
 const CONN=[{n:'Nur PCIe-Slot',w:75,c:0},{n:'1× 6-Pin',w:150,c:2},{n:'2× 6-Pin',w:225,c:3},{n:'6+8-Pin',w:300,c:4},{n:'2× 8-Pin',w:375,c:5},{n:'3× 8-Pin',w:525,c:7},{n:'12V-2x6',w:600,c:8},{n:'2× 12V-2x6',w:1200,c:14},{n:'48V-Stromschiene',w:2000,c:22},{n:'Direkt-Bus',w:3200,c:35}];
 const FT=[{n:'Axial',s:'kühl und leise',m:1,nz:0,c:3},{n:'Blower',s:'1 Radiallüfter, laut',m:0.85,nz:6,c:3.9},{n:'Ring-Lüfter',s:'+6 %, leiser',m:1.06,nz:-2,c:4},{n:'Flow-Through',s:'+10 % Kühlung',m:1.1,nz:-1,c:4.5},{n:'Magnetlager',s:'+12 %, fast lautlos',m:1.12,nz:-6,c:7}];
 const PASTE=[{n:'Standard',m:1,c:0},{n:'Premium',m:1.08,c:2},{n:'Flüssigmetall',m:1.15,c:6},{n:'Phasenwechsel-Pad',m:1.18,c:8},{n:'Graphen-Pad',m:1.25,c:14}];
@@ -49,6 +49,7 @@ function gpuFix(d){const t=S.tech;
  const vs=vSteps(d.m);if(!vs.includes(d.vram))d.vram=vs.filter(v=>v<=d.vram).pop()||vs[0];
  const g=GB[d.m];d.gbps=clamp(d.gbps,g[0],g[1]);
  if(d.cool===0)d.fans=0;else if(d.fans<1)d.fans=1;
+ if(COOL[d.cool].mode==='water'||COOL[d.cool].mode==='micro'){d.fans=d.cool===5?2:3;if(d.fanType===1)d.fanType=0}
  if(d.fanType===1&&d.fans)d.fans=1;if(d.form===0&&d.fans>2)d.fans=2;return d}
 const DIMS=[[200,120],[245,125],[310,137]],thick=sl=>sl*20.32-2;
 function drawGPU(d,sp,name,uid,still){
@@ -84,7 +85,22 @@ function drawGPU(d,sp,name,uid,still){
  // Schatten
  const sc=P(Lm/2,0,T/2);g+=`<ellipse cx="${sc[0]}" cy="${Yb+10}" rx="${L*0.55}" ry="8" fill="#000" opacity=".55" filter="url(#${u('blur')})"/>`;
  // Wasserschläuche (kommen am Kartenende raus)
- if(water)[[Hm*0.72,0],[Hm*0.52,1]].forEach(([y,i])=>{const p=P(Lm-4,y,T*0.5);g+=`<path d="M${p[0]} ${p[1]} C${p[0]+40} ${p[1]} ${p[0]+34} ${p[1]-60-i*12} 490 ${p[1]-70-i*14}" stroke="#141a1e" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${p[0]} ${p[1]-3} C${p[0]+38} ${p[1]-3} ${p[0]+31} ${p[1]-63-i*12} 490 ${p[1]-73-i*14}" stroke="#56687a" stroke-width="1.6" fill="none" opacity=".8"/>`});
+ if(water){const big=d.cool!==5,nf=big?3:2,Lr=(big?395:275)*0.875,Hr=105,X1=Math.min(240-Lr/2+30,470-Lr),Yt=-140,dz=21,ox2=-0.42*dz,oy2=-0.26*dz,tw=16;
+  g+=`<defs><pattern id="${u('rfin')}" width="2.4" height="10" patternUnits="userSpaceOnUse"><rect width="2.4" height="10" fill="#1c2023"/><rect width="1.1" height="10" fill="#6d767b"/></pattern></defs>`;
+  g+=`<ellipse cx="${X1+Lr/2}" cy="${Yt+Hr+12}" rx="${Lr*0.5}" ry="7" fill="#000" opacity=".4" filter="url(#${u('blur')})"/>`;
+  g+=`<path d="M${X1} ${Yt} l${ox2} ${oy2} h${Lr} l${-ox2} ${-oy2}z" fill="#2c3135"/>`;for(let x=tw;x<Lr-tw;x+=3)g+=`<path d="M${X1+x} ${Yt} l${ox2} ${oy2}" stroke="#4d555a" stroke-width=".8"/>`;
+  g+=`<path d="M${X1} ${Yt} l${ox2} ${oy2} v${Hr} l${-ox2} ${-oy2}z" fill="#0f1113"/><rect x="${X1}" y="${Yt}" width="${Lr}" height="${Hr}" fill="#15181a"/>`;
+  g+=`<rect x="${X1+tw}" y="${Yt+5}" width="${Lr-2*tw}" height="${Hr-10}" fill="url(#${u('rfin')})"/>`;
+  [X1,X1+Lr-tw].forEach(x=>{g+=`<rect x="${x}" y="${Yt}" width="${tw}" height="${Hr}" rx="2" fill="#23282b"/><rect x="${x+2}" y="${Yt+3}" width="${tw-4}" height="2" fill="#3a4247"/>`});
+  const fw=(Lr-2*tw)/nf,fsz=Math.min(fw-4,Hr-4),fr=fsz*0.46;
+  for(let i=0;i<nf;i++){const cx=X1+tw+fw*(i+0.5),cy=Yt+Hr/2;let bl='';for(let k=0;k<9;k++)bl+=`<path transform="rotate(${k*40})" d="M${fr*.24} ${-fr*.06} C${fr*.44} ${-fr*.36} ${fr*.76} ${-fr*.4} ${fr*.96} ${-fr*.12} C${fr*.84} ${fr*.08} ${fr*.52} ${fr*.14} ${fr*.27} ${fr*.11}Z" fill="url(#${u('bl')})"/>`;
+   g+=`<rect x="${cx-fsz/2}" y="${cy-fsz/2}" width="${fsz}" height="${fsz}" rx="9" fill="#0d1012" stroke="#262c30"/>`;
+   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{g+=`<circle cx="${cx+a*(fsz/2-6)}" cy="${cy+b*(fsz/2-6)}" r="2.2" fill="#5a6368"/>`});
+   g+=`<circle cx="${cx}" cy="${cy}" r="${fr+2}" fill="url(#${u('hole')})"/><g transform="translate(${cx} ${cy})"><g class="${still?'':'fan'}" style="--s:${spin}"><circle r="${fr}" fill="none"/>${bl}</g><circle r="${fr*.27}" fill="url(#${u('hub')})"/><circle r="${fr*.14}" fill="none" stroke="${acc}" stroke-width="1.2"/></g>`;
+   if(led>=3)g+=`<circle cx="${cx}" cy="${cy}" r="${fr+3}" fill="none" stroke="${rgbG}" stroke-width="2" ${glow}/>`}
+  const pA=[X1+Lr-tw/2,Yt+Hr],pB=[X1+Lr-tw/2+ox2*0.6,Yt+Hr+oy2*0.6],cA=P(Lm-22,Hm,T*0.3),cB=P(Lm-22,Hm,T*0.72);
+  [[pB,cB],[pA,cA]].forEach(([a,b])=>{const dpath=`M${a[0]} ${a[1]} C${a[0]} ${a[1]+45} ${b[0]+30} ${b[1]-60} ${b[0]} ${b[1]-4}`;
+   g+=`<path d="${dpath}" stroke="#14181b" stroke-width="9" fill="none" stroke-linecap="round"/><path d="${dpath}" stroke="#56636c" stroke-width="9" fill="none" stroke-dasharray="1.3 2.1" opacity=".6"/><path d="${dpath}" stroke="#9aa7af" stroke-width="1.3" fill="none" opacity=".45" transform="translate(-2.2 -.6)"/><rect x="${a[0]-6}" y="${a[1]-2}" width="12" height="9" rx="2" fill="url(#${u('sil')})"/>`})}
  // Körper als Extrusion (hinten nach vorne)
  const N=Math.ceil(0.5*s*T/0.6);for(let i=N;i>=1;i--){const z=T*i/N,k=z>zb?'bk':z>zs?'fn':'st',p=P(0,Hm,z);g+=`<rect x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" width="${L}" height="${FH}" rx="7.5" fill="url(#${u(k)})"/>`}
  // Kühlrippen oben + seitlich über dem Slotblech
@@ -124,6 +140,7 @@ function drawGPU(d,sp,name,uid,still){
   g+=quad([[-0.9,py+h*0.42,a+w*0.18],[-0.9,py+h*0.42,b-w*0.18],[-0.9,py+h*0.62,b-w*0.18],[-0.9,py+h*0.62,a+w*0.18]],'#4a5357');py+=h+7.5});
  const vz2=zc-9.5;if(vz2-2>=5)for(let y=6;y<101;y+=5)g+=quad([[-0.7,y,2],[-0.7,y,vz2],[-0.7,y+2.4,vz2],[-0.7,y+2.4,2]],'#3c4448');
  for(let y=py+2;y<101;y+=5)g+=quad([[-0.7,y,zc-7],[-0.7,y,zc+7],[-0.7,y+2.4,zc+7],[-0.7,y+2.4,zc-7]],'#3c4448');
+ if(water)[0.72,0.3].forEach(z=>{const c=P(Lm-22,Hm+3,T*z);g+=`<ellipse cx="${c[0]}" cy="${c[1]+3}" rx="7" ry="3.5" fill="#6f787d"/><rect x="${c[0]-7}" y="${c[1]-3}" width="14" height="6" fill="url(#${u('sil')})"/><ellipse cx="${c[0]}" cy="${c[1]-3}" rx="7" ry="3.5" fill="#dfe5e8"/>`});
  // Vorderseite
  const C=(x,y)=>P(x,y,0),cym=(yS+Hm)/2;
  g+=`<g clip-path="url(#${u('cl')})"><rect x="${FX}" y="${FY}" width="${L}" height="${FH}" fill="url(#${u('sh')})"/>`;
@@ -140,11 +157,17 @@ function drawGPU(d,sp,name,uid,still){
   return bevelHole(cx,cy,R)+`<g transform="translate(${cx} ${cy})">${pre}${st}<g class="${still?'':'fan'}" style="--s:${spin}"><circle r="${r}" fill="none"/>${bl}<circle r="${r*.985}" fill="none" stroke="${ft===2?acc:'#2c353a'}" stroke-width="${ft===2?3:1.8}"/></g>${ft===4?`<circle r="${r*.33}" fill="none" stroke="#7fe3ff" stroke-width="1.6" ${glow}/>`:''}<circle r="${r*.29}" fill="url(#${u('hub')})" stroke="#0a0e10"/><circle r="${r*.2}" fill="#101517"/><rect x="${-r*.08}" y="${-r*.08}" width="${r*.16}" height="${r*.16}" rx="1" fill="none" stroke="${acc}" stroke-width="1.1"/><circle r="${r*.2}" fill="none" stroke="${acc}" stroke-opacity=".6" stroke-width=".8"/></g>`+bevelRing(cx,cy,R)};
  const Zh=Hm-yS;
  if(passive){const a=C(8,Hm-8),b=C(Lm-8,yS+6);g+=`<rect x="${a[0]}" y="${a[1]}" width="${b[0]-a[0]}" height="${b[1]-a[1]}" rx="3" fill="#1d2326"/>`;for(let x=a[0]+3;x<b[0]-4;x+=s*3)g+=`<rect x="${x}" y="${a[1]+3}" width="${s*1.9}" height="${b[1]-a[1]-6}" rx=".8" fill="url(#${u('fin')})"/>`;g+=`<rect x="${a[0]}" y="${a[1]}" width="${b[0]-a[0]}" height="${b[1]-a[1]}" rx="3" fill="url(#${u('sheen')})"/>`}
- else if(water){const Rm=Zh*0.36,c=C(Lm/2,cym),R=Rm*s;
-  [[10,Lm/2-Rm-6],[Lm/2+Rm+6,Lm-10]].forEach(([a,b])=>{const p=C(a,Hm-12),q=C(b,yS+10);g+=`<rect x="${p[0]}" y="${p[1]}" width="${q[0]-p[0]}" height="${q[1]-p[1]}" rx="5" fill="url(#${u('hex')})"/>`});
-  g+=bevelHole(c[0],c[1],R)+`<circle cx="${c[0]}" cy="${c[1]}" r="${R-4}" fill="url(#${u(micro?'micro':'cool')})"/>`;
+ else if(water&&!micro){const Rm=Zh*0.31,c=C(Lm/2,cym),R=Rm*s;
+  [[12,Lm/2-Rm-8],[Lm/2+Rm+8,Lm-12]].forEach(([a,b])=>{for(let k=0;k<6;k++){const x=a+(b-a)*k/6,p=C(x,Hm-12),q=C(x+(b-a)/12,yS+10);g+=`<path d="M${p[0]} ${p[1]} l${q[0]-p[0]} 0 l${-14} ${q[1]-p[1]} l${p[0]-q[0]} 0z" fill="#000" opacity=".22"/>`}});
+  g+=bevelHole(c[0],c[1],R)+`<circle cx="${c[0]}" cy="${c[1]}" r="${R-4}" fill="url(#${u('cool')})"/>`;
   let im='';for(let k=0;k<6;k++)im+=`<path transform="rotate(${k*60})" d="M0 0 C${R*.2} ${-R*.1} ${R*.35} ${-R*.3} ${R*.42} ${-R*.45}" stroke="#d7fbff" stroke-opacity=".55" stroke-width="2.2" fill="none"/>`;
-  g+=`<g transform="translate(${c[0]} ${c[1]})"><g class="${still?'':'fan'}" style="--s:${spin}"><circle r="${R*.5}" fill="none"/>${im}</g><circle r="${R*.14}" fill="url(#${u('sil')})"/></g><ellipse cx="${c[0]-R*.3}" cy="${c[1]-R*.38}" rx="${R*.42}" ry="${R*.16}" fill="#fff" opacity=".35" transform="rotate(-25 ${c[0]-R*.3} ${c[1]-R*.38})"/>`+bevelRing(c[0],c[1],R)}
+  g+=`<g transform="translate(${c[0]} ${c[1]})"><g class="${still?'':'fan'}" style="--s:${spin}"><circle r="${R*.5}" fill="none"/>${im}</g><circle r="${R*.16}" fill="#11161a" stroke="${acc}" stroke-width="1.5"/><text y="3" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-size="7" font-weight="700" fill="${acc}">TY</text></g><ellipse cx="${c[0]-R*.3}" cy="${c[1]-R*.38}" rx="${R*.42}" ry="${R*.16}" fill="#fff" opacity=".35" transform="rotate(-25 ${c[0]-R*.3} ${c[1]-R*.38})"/>`+bevelRing(c[0],c[1],R)}
+ else if(micro){const a=C(9,Hm-8),b=C(Lm-9,yS+7),w=b[0]-a[0],h=b[1]-a[1];
+  g+=`<rect x="${a[0]}" y="${a[1]}" width="${w}" height="${h}" rx="6" fill="#0c0f12"/><rect x="${a[0]}" y="${a[1]}" width="${w}" height="${h}" rx="6" fill="#bfe9ff" opacity=".1" stroke="#ffffff" stroke-opacity=".35"/>`;
+  let pth=`M${a[0]+14} ${a[1]+12}`;const rows=5;for(let r=0;r<rows;r++){const y=a[1]+12+r*(h-24)/(rows-1),x1=a[0]+14,x2=a[0]+w-48;pth+=r%2?` L${x1} ${y}`:` L${x2} ${y}`;if(r<rows-1)pth+=r%2?` L${x1} ${y+(h-24)/(rows-1)}`:` L${x2} ${y+(h-24)/(rows-1)}`}
+  g+=`<path d="${pth}" stroke="#7a1f8f" stroke-width="9" fill="none" stroke-linejoin="round" opacity=".9"/><path d="${pth}" stroke="#e25cf5" stroke-width="5" fill="none" stroke-linejoin="round" ${glow}/><path d="${pth}" stroke="#ffd1f7" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-dasharray="6 10" opacity=".9"/>`;
+  g+=`<rect x="${a[0]+w-40}" y="${a[1]+6}" width="30" height="${h-12}" rx="4" fill="url(#${u('sil')})"/>`;[0.3,0.7].forEach(f=>{g+=`<circle cx="${a[0]+w-25}" cy="${a[1]+h*f}" r="8" fill="#2a3135" stroke="#dfe5e8" stroke-width="2"/><circle cx="${a[0]+w-25}" cy="${a[1]+h*f}" r="3.5" fill="#e25cf5"/>`});
+  g+=`<path d="M${a[0]+4} ${a[1]+4} l${w*0.35} 0 l-${w*0.12} ${h-8} l-${w*0.23} 0z" fill="#fff" opacity=".06"/>`}
  else if(blower){const Rm=Zh*0.37,c=C(Lm-Rm-11,cym),R=Rm*s,p=C(10,Hm-10),q=C(Lm-2*Rm-20,yS+8);
   g+=`<rect x="${p[0]}" y="${p[1]}" width="${q[0]-p[0]}" height="${q[1]-p[1]}" rx="5" fill="url(#${u('hex')})"/><rect x="${p[0]}" y="${p[1]}" width="${q[0]-p[0]}" height="${q[1]-p[1]}" rx="5" fill="none" stroke="#000" stroke-opacity=".3"/>`;
   let bl='';const r=R-4;for(let k=0;k<24;k++)bl+=`<path transform="rotate(${k*15})" d="M${r*.5} -1.3 Q${r*.75} -2.8 ${r*.96} -2 L${r*.96} 1.3 Q${r*.75} 1.5 ${r*.5} 1.3Z" fill="url(#${u('bl')})"/>`;
@@ -177,7 +200,7 @@ const gpuPages=[
  ${rng('gpu.gbps','Speichertakt',g[0],g[1],+((g[1]-g[0])/20).toFixed(3),d.gbps,'Schnellerer Speicher kostet mehr')}
  <div id="memInfo"></div>`},
  d=>`<h2>4 · Kühlung & Strom</h2>${seg('gpu.cool','Kühler',COOL.map((c,i)=>({v:i,t:c.n,s:i>S.tech.c?'Forschung nötig':'+'+c.c+' CHF'+(c.slots>1?', ab 2 Slots':''),dis:i>S.tech.c})))}
- ${seg('gpu.fans','Anzahl Lüfter',[0,1,2,3].map(n=>({v:n,t:n?n+'':'Keine',dis:(d.cool===0)!==(n===0)||(d.fanType===1&&n>1)||(d.form===0&&n>2)||(n>2&&!S.tech.fan3),s:n>2&&!S.tech.fan3?'Forschung nötig':''})))}
+ ${seg('gpu.fans',COOL[d.cool].mode==='water'||COOL[d.cool].mode==='micro'?`Radiator-Lüfter (${d.cool===5?'240 mm: 2':'360 mm: 3'} fest)`:'Anzahl Lüfter',[0,1,2,3].map(n=>({v:n,t:n?n+'':'Keine',dis:COOL[d.cool].mode==='water'||COOL[d.cool].mode==='micro'||(d.cool===0)!==(n===0)||(d.fanType===1&&n>1)||(d.form===0&&n>2)||(n>2&&!S.tech.fan3),s:n>2&&!S.tech.fan3?'Forschung nötig':''})))}
  ${seg('gpu.fanType','Lüftertyp',FT.map((f,i)=>({v:i,t:f.n,s:i>S.tech.ft?'Forschung nötig':f.s,dis:i>S.tech.ft})))}
  ${seg('gpu.paste','Wärmeleitung',PASTE.map((p,i)=>({v:i,t:p.n,s:i>S.tech.paste?'Forschung nötig':i?`+${Math.round((p.m-1)*100)} %, +${p.c} CHF`:'',dis:i>S.tech.paste})))}
  ${seg('gpu.conn','Stromanschluss',CONN.map((c,i)=>({v:i,t:c.n,s:i>S.tech.p?'Forschung nötig':'bis '+c.w+' W',dis:i>S.tech.p})))}
@@ -195,7 +218,7 @@ function gpuSum(d,sp){const rel=Math.round(sp.perf/eraPerf('gpu')*100);
 function gpuInfo(d,sp){
  if($('memInfo'))$('memInfo').innerHTML=`<p class="mut" style="margin:0">Bandbreite: <b>${fN(sp.bw)} GB/s</b>. ${(gbw(d)/graw(d))/gRef()<0.8?'<span class="bad">Zu wenig für deinen Chip, er wird ausgebremst.</span>':'Passt zu deinem Chip.'}</p>`;
  if($('coolInfo'))$('coolInfo').innerHTML=meter('Strom vs. Anschluss',sp.power,CONN[d.conn].w,`${fN(sp.power)} / ${fN(CONN[d.conn].w)} W`,sp.pw<1)+meter('Hitze vs. Kühlung',sp.eff,sp.cap,`${fN(sp.eff)} / ${fN(sp.cap)} W`,sp.hot)+meter('Lautstärke',sp.noise-15,40,noiseLbl(sp.noise),sp.noise>45)}
-TYPES.gpu={key:'gpu',label:'Grafikkarte',plural:'Grafikkarten',art:'die Grafikkarte',art2:'Die Grafikkarte',unit:'Karte',
+TYPES.gpu={key:'gpu',vb:d=>COOL[d.cool].mode==='water'||COOL[d.cool].mode==='micro'?'0 -158 480 420':'0 0 480 262',tech:k=>`${NODE_L[k.n]} · ${MEMS[k.m]} · ${fV(k.vram)} · ${k.boost} MHz`,label:'Grafikkarte',plural:'Grafikkarten',art:'die Grafikkarte',art2:'Die Grafikkarte',unit:'Karte',
  mBase:2500,mGrow:1.13,pBase:120,pGrow:1.05,markup:2.3,
  spec:gpuSpec,comp:gpuComp,fix:gpuFix,draw:(d,sp,name,uid,still)=>drawGPU(d,sp,name,uid,still),pages:gpuPages,
  steps:['Aussehen','Chip','Speicher','Kühlung & Strom','Anschlüsse','Produktion & Preis'],
