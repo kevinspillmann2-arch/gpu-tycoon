@@ -10,8 +10,8 @@ const clMid=g=>(RAMG[g].cl[0]+RAMG[g].cl[1])/2;
 const clMin=(g,t)=>Math.max(1,Math.round(t.rl>=2?RAMG[g].cl[0]*0.9:t.rl?RAMG[g].cl[0]:clMid(g)));
 const ramNeed=()=>{const y=yrs();return y<22?0.064*2**(y/2.8):16*1.06**(y-22)};
 const ramLat=d=>d.cl*2000/d.mts;
-function ramComp(c){const Y=1998+yrs(),g=lvlAt('cmem',Y),need=ramNeed();let rd=RAM_CAP.findIndex(v=>v*2>=need);if(rd<0||rd>lvlAt('rd',Y))rd=lvlAt('rd',Y);
- return{type:'ram',gen:g,cap:rd,kit:1,mts:Math.round(jedec(g)*(c&&c.name==='Ramfire'?1.08:1)),cl:Math.round(clMid(g)),rank:1,ecc:0,rh:Y>=2003?1:0,color:'#1d2326',pcb:0}}
+function ramComp(c,tier=1){const Y=1998+yrs(),g=lvlAt('cmem',Y),need=ramNeed()*[0.5,1,2][tier];let rd=RAM_CAP.findIndex(v=>v*2>=need);if(rd<0||rd>lvlAt('rd',Y))rd=lvlAt('rd',Y);
+ return{type:'ram',gen:g,cap:rd,kit:1,mts:Math.round(Math.min(ramMax(g,{rx:lvlAt('rx',Y)}),jedec(g)*(c&&c.name==='Ramfire'?1.08:1)*[1,1,1.15][tier])),cl:Math.round(clMid(g)),rank:tier?1:0,ecc:0,rh:Y>=2003?Math.min(lvlAt('rh',Y),[1,1,4][tier]):0,color:'#1d2326',pcb:0}}
 function ramSpec(d){const c=ramComp(),g=RAMG[d.gen],Y=1998+yrs(),pc=g.pc*0.88**Math.max(0,Y-g.y);
  const tot=RAM_CAP[d.cap]*KITS[d.kit],speed=(d.mts/c.mts)**0.6*(ramLat(c)/ramLat(d))**0.4;
  const unstable=d.mts>jedec(d.gen)*1.15&&d.rh===0;

@@ -15,12 +15,12 @@ const vramNeed=()=>{const y=yrs();return y<21?16*2**(y/2.2):12288*1.08**(y-21)};
 const vSteps=m=>{const a=[];for(let v=16;v<=MEMMAX[m];v*=2)a.push(v);return a};
 const graw=d=>d.cores*(d.base+d.boost)/2000*(1+0.25*d.a);
 const gbw=d=>d.bus/8*d.gbps;
-function gpuComp(){const Y=1998+yrs(),n=NODE_Y.filter(v=>v<=Y).length-1,m=MEM_Y.filter(v=>v<=Y).length-1,a=lvlAt('a',Y);
- const cores=Math.round(maxCores(n)*0.55),boost=Math.round(maxClock(n)*0.9),base=Math.round(boost*0.88);
- let vram=16;while(vram<vramNeed()*1.2&&vram<MEMMAX[m])vram*=2;
+function gpuComp(c,tier=1){const Y=1998+yrs(),n=NODE_Y.filter(v=>v<=Y).length-1,m=MEM_Y.filter(v=>v<=Y).length-1,a=lvlAt('a',Y);
+ const cores=Math.round(maxCores(n)*[0.22,0.55,0.95][tier]),boost=Math.round(maxClock(n)*[0.82,0.9,0.97][tier]),base=Math.round(boost*0.88);
+ let vram=16;while(vram<vramNeed()*[0.6,1.2,2.2][tier]&&vram<MEMMAX[m])vram*=2;
  const power=cores*boost/1000*nodeW(n);let conn=0;while(conn<CONN.length-1&&CONN[conn].w<power)conn++;
  let cool=1;while(cool<COOL.length-1&&COOL[cool].cap*1.3225<power*1.05)cool++;
- return{type:'gpu',form:1,slots:2,fans:2,fanType:0,backplate:0,rgb:0,finish:0,paste:0,hdmi:1,dp:3,n,cores,base,boost,a,m,vram,bus:n<3?128:256,gbps:(GB[m][0]+GB[m][1])/2,cool,conn,color:'#1d2326'}}
+ return{type:'gpu',form:tier,slots:tier?2:1,fans:tier===2&&Y>=2008?3:2,fanType:0,backplate:tier===2&&Y>=2008?1:0,rgb:tier===2?Math.min(2,lvlAt('rgb',Y)):0,finish:0,paste:0,hdmi:1,dp:tier?3:1,n,cores,base,boost,a,m,vram,bus:[[64,128],[128,256],[256,384]][tier][n<3?0:1],gbps:(GB[m][0]+GB[m][1])/2,cool,conn,color:'#1d2326'}}
 const gRef=()=>{const c=gpuComp();return gbw(c)/graw(c)};
 function gpuSpec(d){
  const mc=maxClock(d.n),oc=d.boost>mc?(d.boost/mc)**2:1,f=FT[d.fanType]||FT[0];

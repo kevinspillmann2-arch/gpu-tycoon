@@ -12,8 +12,8 @@ const mbPower=d=>VRM_PH[0]&&d.ph*MOS_A[d.mos]*1.2*0.9*[0.9,1,1.08,1.15][d.vrmc];
 const cpuNeed=()=>cpuComp({name:'Silicor'}).tdp;
 function mbScore(d){const pf=Math.min(1.2,mbPower(d)/(cpuNeed()*1.6));
  return (1+0.2*d.tier)*(1+0.06*d.usb+0.06*d.lan+0.05*d.wifi+0.12*d.pcie+0.12*d.cmem)*(1+0.05*SLOTS[d.slots]/2+0.06*d.x16+0.04*d.m2+0.01*d.usbn+0.04*d.aud+0.03*d.bios+0.02*d.armor+0.02*d.ioc)*pf**0.5}
-function mbComp(c){const Y=1998+yrs(),pro=c&&c.name==='Circuitry';
- return{type:'mb',form:0,tier:pro?2:1,cmem:lvlAt('cmem',Y),slots:1,ph:VRM_PH[lvlAt('vrm',Y)],mos:lvlAt('mos',Y),vrmc:Y>=2008?1:0,pcie:lvlAt('pcie',Y),x16:2,armor:Y>=2016?1:0,m2:Y>=2013?2:0,usb:lvlAt('usb',Y),usbn:8,lan:lvlAt('lan',Y),wifi:Math.max(0,lvlAt('wifi',Y)-1),aud:Math.min(1,lvlAt('aud',Y)),bios:Y>=2015?1:0,ioc:Y>=2017?1:0,rgb:Y>=2016?1:0,color:'#1c2023',hs:'#8a9399'}}
+function mbComp(c,tier=1){const Y=1998+yrs(),pro=c&&c.name==='Circuitry',tf=Math.min(2,Math.max(0,tier+(pro?1:0)));
+ return{type:'mb',form:tier===0?1:0,tier:tf,cmem:lvlAt('cmem',Y),slots:1,ph:VRM_PH[lvlAt('vrm',Y)],mos:lvlAt('mos',Y),vrmc:Y>=2008?1:0,pcie:lvlAt('pcie',Y),x16:2,armor:Y>=2016?1:0,m2:Y>=2013?2:0,usb:lvlAt('usb',Y),usbn:8,lan:lvlAt('lan',Y),wifi:Math.max(0,lvlAt('wifi',Y)-1),aud:Math.min(1,lvlAt('aud',Y)),bios:Y>=2015?1:0,ioc:Y>=2017?1:0,rgb:Y>=2016?1:0,color:'#1c2023',hs:'#8a9399'}}
 function mbSpec(d){const sc=mbScore(d),perf=sc/mbScore(mbComp())*100,pw=mbPower(d),need=cpuNeed();
  const parts={pcb:MFORM[d.form].c*[1,1.2,1.5,2][d.tier]+TIER[d.tier].c,vrm:d.ph*1.2*(1+d.mos*0.1)+VRMC[d.vrmc].c,
   slots:SLOTS[d.slots]*1.5+d.x16*2*(d.armor?1.5:1)+d.m2*1.5,io:d.usbn*0.4*(1+d.usb*0.2)+LANC[d.lan]+WIFIC[d.wifi]+[1,4,10][d.aud],extra:d.bios*3+[0,3,5][d.rgb]+d.ioc*2};

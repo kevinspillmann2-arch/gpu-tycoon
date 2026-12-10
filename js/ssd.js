@@ -11,9 +11,9 @@ const ssdIface=d=>d.form<2?(d.sata3?600:300)*0.92:LANE_BW[d.pcie]*4*1000*0.9;
 const ssdNeed=()=>{const y=yrs();return Math.max(32,Math.min(32*1.3**(y-9),1024*1.12**(y-22)))};
 const dieGB=d=>2*LAYF[d.lay]*NAND[d.nand].b;
 const ssdMaxCap=d=>dieGB(d)*SFORM[d.form].pk*4;
-function ssdComp(c){const Y=1998+yrs(),t={nand:lvlAt('nand',Y),lay:lvlAt('lay',Y)};
- const d={type:'ssd',form:Y<2013?0:Y<2015?1:2,nand:Math.min(t.nand,c&&c.name==='Flashpoint'?2:3),lay:t.lay,ch:1+Math.min(1,lvlAt('sch',Y)),dram:2,cool:Math.min(1,lvlAt('skc',Y)),pcie:lvlAt('pcie',Y),sata3:Y>=2009?1:0,label:'#1d2326',pcb:0};
- const mx=ssdMaxCap(d),need=ssdNeed();d.cap=SSD_CAP.findIndex(v=>v>=Math.min(need,mx/2));if(d.cap<0)d.cap=0;while(SSD_CAP[d.cap]>mx&&d.cap>0)d.cap--;return d}
+function ssdComp(c,tier=1){const Y=1998+yrs(),t={nand:lvlAt('nand',Y),lay:lvlAt('lay',Y)};
+ const d={type:'ssd',form:Y<2013?0:Y<2015?1:2,nand:tier===0?t.nand:Math.min(t.nand,tier===2||(c&&c.name==='Flashpoint')?2:3),lay:t.lay,ch:1+Math.min(tier?1:0,lvlAt('sch',Y)),dram:tier?2:(lvlAt('hmb',Y)?1:0),cool:Math.min(tier,lvlAt('skc',Y)),pcie:lvlAt('pcie',Y),sata3:Y>=2009?1:0,label:'#1d2326',pcb:0};
+ const mx=ssdMaxCap(d),need=ssdNeed();d.cap=SSD_CAP.findIndex(v=>v>=Math.min(need,mx/2));if(d.cap<0)d.cap=0;d.cap=Math.max(0,d.cap+tier-1);while(SSD_CAP[d.cap]>mx&&d.cap>0)d.cap--;return d}
 function ssdRaw(d){const chan=40*1.85**d.lay*NAND[d.nand].sp;let seq=Math.min(ssdIface(d),SCH[d.ch]*chan),thr=1;
  if(seq>2000&&d.cool<1)thr=0.6;else if(seq>8000&&d.cool<2)thr=0.7;else if(seq>20000&&d.cool<3)thr=0.75;seq*=thr;
  return{seq,rnd:seq**0.6*SDRAM[d.dram].f*[1.3,1,0.85,0.7,0.6][d.nand],thr}}

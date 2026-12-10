@@ -19,10 +19,10 @@ function cpuPower(d){const mc=CPU_CLK[d.n],oc=d.boost>mc?(d.boost/mc)**2:1;
 const craw=d=>{const ipc=(1+0.18*d.ca)*(1+0.05*d.isa)*(d.chip&&!d.mono?0.98:1),pc=l3eff(d)/Math.max(1,d.cores+0.5*d.ecores),cf=0.78+0.22*Math.min(1,pc/2)+(d.vc?0.1:0);
  return{ipc,cf,mt:(d.cores+0.45*d.ecores)*(d.smt?1.25:1)*(d.base+d.boost)/2000*ipc*cf}};
 const cbw=d=>CHS[d.ch]*CMEM_BW[d.cmem];
-function cpuComp(c){const Y=1998+yrs(),n=NODE_Y.filter(v=>v<=Y).length-1,mcl=lvlAt('mc',Y),cores=CORE_STEPS[Math.max(0,mcl-(c&&c.name==='Silicor'?0:1))];
- const boost=Math.round(CPU_CLK[n]*0.95),chip=lvlAt('chip',Y),silicor=!c||c.name==='Silicor';
+function cpuComp(c,tier=1){const Y=1998+yrs(),n=NODE_Y.filter(v=>v<=Y).length-1,mcl=lvlAt('mc',Y),cores=CORE_STEPS[clamp(mcl-(c&&c.name==='Silicor'?0:1)+tier-1,0,mcl)];
+ const boost=Math.round(CPU_CLK[n]*[0.85,0.95,1][tier]),chip=lvlAt('chip',Y),silicor=!c||c.name==='Silicor';
  const d={type:'cpu',n,ca:lvlAt('ca',Y),isa:lvlAt('isa',Y),cores,ecores:0,smt:Y>=2002?1:0,base:Math.round(boost*0.8),boost,
-  l3:L3OPT.find(v=>v>=cores*1.5)||512,vc:0,chip,mono:chip?0:1,cmem:lvlAt('cmem',Y),ch:1,pcie:lvlAt('pcie',Y),lanes:Y>=2017?1:0,
+  l3:L3OPT.find(v=>v>=cores*[1,1.5,2.5][tier])||512,vc:0,chip,mono:chip?0:1,cmem:lvlAt('cmem',Y),ch:1,pcie:lvlAt('pcie',Y),lanes:Y>=2017?1:0,
   igpu:silicor?Math.min(1,lvlAt('igpu',Y)):0,npu:Math.min(1,lvlAt('npu',Y)),ihs:Math.min(1,lvlAt('ihs',Y)),box:1,sub:silicor?1:0};
  if(Y<2000)d.l3=0;d.tdp=Math.ceil(cpuPower(d)*1.05);return d}
 const cRef=()=>{const c=cpuComp();return cbw(c)/craw(c).mt};

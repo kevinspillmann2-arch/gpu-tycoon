@@ -1,6 +1,6 @@
 # GPU Tycoon
 
-Browser-Spiel: Baue deine eigene Hardware-Firma auf, von der Garage 1998 bis ins Jahr 2050. Entwirf Grafikkarten, CPUs, Mainboards, RAM und SSDs, forsche an über 230 Technologien und schlage die Konkurrenz.
+Browser-Spiel: Baue deine eigene Hardware-Firma auf, von der Garage 1998 bis ins Jahr 2050. Entwirf Grafikkarten, CPUs, Mainboards, RAM, SSDs, Netzteile und Gehäuse, bau daraus Fertig-PCs, forsche an über 270 Technologien und schlage die Konkurrenz.
 
 **Jetzt spielen:** https://kevinspillmann2-arch.github.io/gpu-tycoon/
 
@@ -13,4 +13,7 @@ Browser-Spiel: Baue deine eigene Hardware-Firma auf, von der Garage 1998 bis ins
 - `js/mb.js` – Mainboards
 - `js/ram.js` – Arbeitsspeicher
 - `js/ssd.js` – SSDs
+- `js/psu.js` – Netzteile
+- `js/case.js` – PC-Gehäuse
+- `js/pc.js` – Fertig-PCs aus eigenen oder zugekauften Teilen
 - `js/ui.js` – Oberfläche und Bedienung

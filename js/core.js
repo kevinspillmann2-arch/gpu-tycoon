@@ -3,9 +3,10 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SAVE='gpuTycoon.v2',SETKEY='gpuTycoon.settings';
 let S,tab='lab',speed=1,timer=null,armed='',lastSig='',dragging=false,pendingPause='',optMsg='',resTab='gpu';
-const SET_DEF={spm:1.8,apSold:true,apEvent:false,apComp:false,apRes:false,apDev:true,autosave:true};
+const SET_DEF={spm:4,apSold:true,apEvent:false,apComp:false,apRes:false,apDev:true,autosave:true};
 let SET=Object.assign({},SET_DEF);
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SETKEY)||'{}'))}catch(e){}
+if(!SET.v5){SET.v5=1;if(SET.spm<4)SET.spm=4}
 const saveSet=()=>{try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}};
 
 // ---- Formatierung ----
@@ -24,7 +25,7 @@ const NODE_L=['180 nm','130 nm','90 nm','65 nm','45 nm','28 nm','14 nm','7 nm','
 const NODE_Y=[1998,2001,2004,2006,2008,2012,2016,2019,2022,2025,2027,2029,2032,2035,2039];
 const LABS=[1,2,4,8,16];
 const OFF=[{n:'Garage',cap:3,rent:0,cost:0},{n:'Büro',cap:10,rent:3000,cost:40000},{n:'Etage',cap:40,rent:15000,cost:300000},{n:'Campus',cap:150,rent:80000,cost:3000000},{n:'Forschungszentrum',cap:400,rent:350000,cost:25000000}];
-const MAXPROD=8;
+const MAXPROD=20;
 
 // ---- Forschung: Kategorien [Schlüssel, Name, Beschreibung, Gruppe] ----
 const CATS=[
@@ -49,7 +50,13 @@ const CATS=[
  ['sk','SSD-Bauform & Kühlung','Formfaktoren und Kühlung.','ssd'],
  ['mv','Stromversorgung','Spannungswandler für starke CPUs.','mb'],
  ['mi','Board-Anschlüsse','USB, Netzwerk und WLAN.','mb'],
- ['mx','Board-Ausstattung','Formfaktoren, Audio und Extras.','mb']];
+ ['mx','Board-Ausstattung','Formfaktoren, Audio und Extras.','mb'],
+ ['ka','Gehäusebau','Material, Seitenteile und Front.','case'],
+ ['kk','Gehäuse-Kühlung','Lüfter, Radiatoren und Staubfilter.','case'],
+ ['kx','Gehäuse-Extras','Kabelmanagement, Licht und Displays.','case'],
+ ['pw','Leistung & Effizienz','Mehr Watt und weniger Abwärme.','psu'],
+ ['pf','Netzteil-Bauweise','Modular, leise und kompakt.','psu'],
+ ['pb','PC-Montage','Schneller, günstiger und schöner zusammenbauen.','pc']];
 // [Kategorie, Schlüssel, Stufe, Name, Beschreibung, ab Jahr, Monate, Wissenschaftler]
 const RL=[
  ['n','n',1,'130 nm','Kleinere Transistoren, deutlich mehr Kerne möglich.',2001,2,1],
@@ -263,10 +270,38 @@ const RL=[
  ['mx','eatx',1,'E-ATX-Boards','Riesige Boards mit 8 RAM-Slots.',2008,1,2],['mx','aud',1,'HiFi-Audio','Besserer Soundchip mit eigenen Kondensatoren.',2008,1,1],
  ['mx','bios',1,'BIOS-Flashback & Debug-LEDs','Fehler finden ohne Profi.',2015,1,1],['mx','aud',2,'Studio-DAC','Audiophiler Klang direkt vom Board.',2016,2,2],
  ['mx','armor',1,'Stahl-PCIe-Slots','Halten schwere Grafikkarten.',2016,1,1],['mx','mrgb',1,'Board-RGB','Leuchtende Abdeckungen.',2016,1,1],
- ['mx','ioc',1,'Integrierte I/O-Blende','Schon vormontiert.',2017,1,1],['mx','mrgb',2,'ARGB-Anschlüsse','Steuert alle Lichter im PC.',2018,1,1]
+ ['mx','ioc',1,'Integrierte I/O-Blende','Schon vormontiert.',2017,1,1],['mx','mrgb',2,'ARGB-Anschlüsse','Steuert alle Lichter im PC.',2018,1,1],
+ // Gehäuse
+ ['ka','kside',1,'Acryl-Fenster','Ein Fenster im Seitenteil.',2002,1,1],['ka','kmat',1,'Alu-Gehäuse','Leichter und edler als Stahl.',2005,2,1],
+ ['ka','kfront',1,'Lochblech-Front','Mehr Luft für die Lüfter.',2006,1,1],['ka','kside',2,'Glas-Seitenteil','Gehärtetes Glas zeigt die ganze Technik.',2015,2,2],
+ ['ka','kfront',2,'Mesh-Front','Maximaler Luftstrom.',2016,1,2],['ka','kdual',1,'Dual-Chamber','Netzteil und Kabel in einer eigenen Kammer.',2020,2,3],
+ ['ka','kmat',2,'Holzfront','Edler Wohnzimmer-Look.',2021,1,2],['ka','kmat',3,'Kohlefaser','Leicht und edel.',2030,3,6],
+ ['ka','kside',3,'Display-Seitenteil','Das Seitenteil ist ein durchsichtiger Bildschirm.',2034,4,9],
+ ['kk','kfan',1,'140-mm-Lüfter','Mehr Luft bei weniger Lärm.',2008,1,1],['kk','krad',1,'240-mm-Radiator-Halterung','Platz für Wasserkühlungen.',2010,1,1],
+ ['kk','kfilt',1,'Magnetische Staubfilter','Weniger Staub, länger kühl.',2012,1,1],['kk','krad',2,'360-mm-Radiator-Halterung','',2014,1,2],
+ ['kk','kfan',2,'180-mm-Lüfter','',2016,1,2],['kk','krad',3,'420-mm-Radiator-Halterung','',2022,2,3],['kk','kfan',3,'Magnetlager-Gehäuselüfter','Fast lautlos.',2030,3,6],
+ ['kx','kcab',1,'Kabelmanagement','Kabel verschwinden hinter dem Mainboard.',2011,1,1],['kx','krgb',1,'RGB-Lüfter','',2016,1,1],
+ ['kx','krgb',2,'ARGB-Hub','Alle Lichter synchron.',2018,1,1],['kx','kusbc',1,'USB-C vorne','',2018,1,1],
+ ['kx','kvert',1,'Vertikale GPU-Halterung','Die Grafikkarte zeigt ihre Lüfter durchs Glas.',2019,1,2],['kx','kdisp',1,'Status-Display','Kleines Display vorne mit Temperaturen.',2024,2,3],
+ // Netzteil
+ ['pw','psw',2,'550 W','',2002,1,1],['pw','pse',1,'80 Plus','Mindestens 80 % Wirkungsgrad.',2004,1,1],['pw','psw',3,'750 W','',2005,1,1],
+ ['pw','psw',4,'1000 W','',2008,2,1],['pw','pse',2,'80 Plus Bronze','85 %.',2008,1,1],['pw','pse',3,'80 Plus Silber','88 %.',2009,1,2],
+ ['pw','pse',4,'80 Plus Gold','90 %.',2010,2,2],['pw','psw',5,'1300 W','',2011,2,2],['pw','pse',5,'80 Plus Platin','92 %.',2012,2,3],
+ ['pw','psw',6,'1600 W','',2014,2,3],['pw','pse',6,'80 Plus Titan','94 %.',2014,2,3],['pw','psw',7,'2000 W','',2020,2,4],
+ ['pw','psw',8,'2800 W','',2027,3,6],['pw','pse',7,'Diamant-Effizienz','96,5 %.',2028,3,7],['pw','psw',9,'4000 W','',2035,4,9],['pw','pse',8,'Supraleitende Spulen','98,5 %.',2040,5,12],
+ ['pf','psm',1,'Teilmodular','Nur benötigte Kabel anstecken.',2008,1,1],['pf','psf',1,'SFX-Format','Kleine Netzteile für Mini-PCs.',2010,2,2],
+ ['pf','psm',2,'Vollmodular','Alle Kabel abnehmbar.',2012,1,2],['pf','psz',1,'Zero-RPM-Lüfter','Lüfter steht bei wenig Last still.',2012,1,1],
+ ['pf','psz',2,'Passive Netzteile','Ganz ohne Lüfter bis 700 W.',2016,2,3],['pf','psf',2,'SFX-L-Format','',2016,1,2],
+ ['pf','psd',1,'Digitale Steuerung','Präzisere Spannungen.',2016,2,2],['pf','psa',1,'ATX 3.0 & 12V-2x6','Für moderne Grafikkarten.',2022,2,3],
+ ['pf','psg',1,'GaN-Transistoren','Kleiner und effizienter.',2030,3,6],
+ // Fertig-PC
+ ['pb','pcm',1,'Fliessband-Montage','Zusammenbau 30 % günstiger.',2000,2,1],['pb','pcs',1,'Vor-Ort-Service','5 Jahre Garantie möglich.',2005,1,1],
+ ['pb','pcm',2,'Kabel-Profis','Showroom-Verkabelung möglich.',2010,2,2],['pb','pcl',1,'Custom-Wasserkühlung','Eigene Wasserkreisläufe für Top-PCs.',2016,3,3],
+ ['pb','pcr',1,'RGB-Synchronisation','Alle Lichter im PC leuchten im Takt: Kunden lieben es.',2018,1,2],['pb','pcm',3,'Roboter-Montage','Zusammenbau 60 % günstiger.',2025,4,6]
 ].map((r,i)=>({id:'r'+i,cat:r[0],k:r[1],v:r[2],name:r[3],desc:r[4],year:r[5],mo:r[6],sci:r[7]}));
 RL.forEach(r=>{r.req=RL.filter(q=>q.k===r.k&&q.v<r.v).sort((a,b)=>b.v-a.v)[0]||null;r.group=CATS.find(c=>c[0]===r.cat)[3]});
 const TECH0={n:0,m:0,a:0,c:1,p:0,paste:1,fan3:0,ft:1,bp:0,rgb:0,ca:0,isa:0,mc:0,smt:0,chip:0,hyb:0,vc:0,cmem:0,ch:0,pcie:0,igpu:0,npu:0,ihs:0,box:1,
+ kside:0,kmat:0,kfront:0,kdual:0,kfan:0,krad:0,kfilt:0,kcab:0,kusbc:0,kvert:0,krgb:0,kdisp:0,psw:1,pse:0,psm:0,psf:0,psz:0,psd:0,psa:0,psg:0,pcm:0,pcs:0,pcl:0,pcr:0,
  rd:1,rx:0,rl:0,rh:0,ssd:0,nand:1,lay:0,sata3:0,sch:0,hmb:0,nvme:0,m2:0,skc:0,vrm:0,mos:0,usb:0,lan:0,wifi:0,eatx:0,aud:0,armor:0,bios:0,mrgb:0,ioc:0};
 const lvlAt=(k,Y)=>RL.filter(r=>r.k===k&&r.year<=Y).reduce((a,r)=>Math.max(a,r.v),TECH0[k]||0);
 
@@ -291,7 +326,7 @@ const dispo=()=>Math.round(Math.max(15000*1.06**yrs(),1.5*(S.revAvg||0))/1000)*1
 const loanMax=()=>Math.round(Math.max(20000,2*(S.revAvg||0))/1000)*1000;
 const canPay=c=>S.money-c>=-dispo();
 const evOn=k=>S.ev.some(e=>e.k===k);
-const yieldOf=n=>Math.min(0.95,0.55+0.04*(S.age[n]||0));
+const yieldOf=n=>n==null?0.97:Math.min(0.95,0.55+0.04*(S.age[n]||0));
 const vis=()=>(0.2+S.rep/90)*(1+0.12*Math.sqrt(S.mkt));
 const noiseLbl=n=>n<32?'leise':n<42?'mittel':'laut';
 
@@ -300,15 +335,16 @@ const TYPES={};
 const market=t=>{const T=TYPES[t],y=yrs();let m=T.mFn?T.mFn(y):T.mBase*T.mGrow**y;if(!m)return 0;
  if(t==='gpu'){if(evOn('crypto'))m*=2.2;if(evOn('crash'))m*=0.6}
  if(S.t>=300)m*=t==='gpu'?1.3:1.15;return m};
-const refPrice=t=>TYPES[t].pBase*TYPES[t].pGrow**yrs();
-const eraPerf=t=>{const T=TYPES[t];return T.spec(T.comp()).perf};
+const refPrice=t=>{const T=TYPES[t];return T.refFn?T.refFn():T.pBase*T.pGrow**yrs()};
+const _ep={};const eraPerf=t=>{const k=S.t+'|'+S.comps.reduce((a,c)=>a+c.gen,0);if(_ep[t]&&_ep[t].k===k)return _ep[t].v;const T=TYPES[t],v=T.spec(T.comp()).perf;_ep[t]={k,v};return v};
 const value=(t,pf,pr)=>(pf/eraPerf(t))**1.4/(pr/refPrice(t))**2.2;
 const qMax=t=>Math.max(500,nice(market(t)*0.6));
 const qFrom=(t,i)=>rq(10*(qMax(t)/10)**(i/100));
 const qIdx=(t,q)=>clamp(Math.round(100*Math.log(Math.max(10,q)/10)/Math.log(qMax(t)/10)),0,100);
 const prodsOf=t=>S.prods.filter(p=>(p.type||'gpu')===t);
+const cardsOf=c=>c.cards||(c.card?[c.card]:[]);
 function review(t,d,price){const T=TYPES[t],sp=T.spec(d),v=value(t,sp.perf,price)*sp.appeal;
- const best=Math.max(0.01,...S.comps.filter(c=>c.type===t&&c.card).map(c=>value(t,T.spec(c.card).perf*c.card.q,c.card.price)));
+ const best=Math.max(0.01,...S.comps.filter(c=>c.type===t).flatMap(cardsOf).map(k=>value(t,T.spec(k).perf*k.q,k.price)));
  let sc=55+30*Math.log2(v/best)+8*Math.log2(sp.perf/eraPerf(t))+(sp.penalty||0);
  return clamp(Math.round(sc),5,99)}
 
@@ -317,9 +353,11 @@ function dateStr(){const M=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Se
 function log(x,k='',cat=''){if(cat&&SET['ap'+cat]&&speed)pendingPause=x;S.log.unshift({x,k,d:dateStr()});S.log.length=Math.min(S.log.length,10)}
 
 // ---- Konkurrenz ----
-function release(c){const T=TYPES[c.type];c.gen++;const d=T.comp(c),q=0.9+Math.random()*0.25+share(c.type)*0.45;
- c.card={...d,q,name:c.pre+' '+(T.compName?T.compName(c):c.gen*100),price:Math.round(T.spec(d).cost*T.markup*q)};c.next=S.t+18+Math.floor(Math.random()*12);
- if(S.t>0)log(`${c.name} bringt ${T.art} ${c.card.name} für ${chf(c.card.price)} heraus.`,'','Comp')}
+const TIERN=['Lite','','Ultra'];
+function release(c){const T=TYPES[c.type];c.gen++;const base=0.9+Math.random()*0.25+share(c.type)*0.45,nm=c.pre+' '+(T.compName?T.compName(c):c.gen*100);
+ c.cards=[0,1,2].map(tier=>{const d=T.comp(c,tier),q=base*(0.97+Math.random()*0.06);return{...d,q,tier,name:(nm+' '+TIERN[tier]).trim(),price:Math.max(5,Math.round(T.spec(d).cost*T.markup*q*[0.92,1,1.3][tier]))}});
+ c.card=c.cards[1];c.next=S.t+18+Math.floor(Math.random()*12);
+ if(S.t>0)log(`${c.name} bringt die ${nm}-Serie heraus: 3 Modelle von ${chf(c.cards[0].price)} bis ${chf(c.cards[2].price)}.`,'','Comp')}
 const EVENTS=[
  ()=>{S.ev.push({k:'crypto',until:S.t+6});log('Krypto-Boom! Miner kaufen alle Grafikkarten: Nachfrage ×2,2 für 6 Monate.','good','Event')},
  ()=>{S.ev.push({k:'short',until:S.t+6});log('Chip-Knappheit! Chips und Speicher 50 % teurer für 6 Monate.','bad','Event')},
@@ -328,11 +366,16 @@ const EVENTS=[
  ()=>{if(!prodsOf('cpu').length)return;S.rep=Math.max(0,S.rep-6);log('Sicherheitslücke in deinen CPUs entdeckt! Ruf −6.','bad','Event')}];
 
 // ---- Verkauf ----
-function sell(t){const T=TYPES[t],size=market(t),v=vis(),items=[];if(!size)return{rev:0,units:{}};
- S.comps.forEach(c=>{if(c.type===t&&c.card)items.push({who:c.name,s:value(t,T.spec(c.card).perf*c.card.q,c.card.price)})});
- prodsOf(t).forEach(p=>{if(p.dev>0)return;const sp=T.spec(p);items.push({who:'Du',p,s:value(t,sp.perf,p.price)*v*sp.appeal*(sp.hot?0.7:1)})});
- const tot=1+items.reduce((a,b)=>a+b.s,0),units={};let rev=0;
- items.forEach(it=>{let n=Math.round(size*it.s/tot);
+// Kundengruppen: nicht alle kaufen das Beste. bud = Schmerzgrenze relativ zum üblichen Preis
+const SEGS=[{n:'Preisbewusste',sh:0.45,bud:0.75,pe:0.9,pr:3.2},{n:'Mittelklasse',sh:0.4,bud:1.5,pe:1.4,pr:2.2},{n:'Enthusiasten',sh:0.15,bud:4.5,pe:2.4,pr:1.1}];
+const segU=(sg,pf,pr,era,ref)=>{let u=(Math.max(pf,1e-6)/era)**sg.pe/(pr/ref)**sg.pr;const b=sg.bud*ref;if(pr>b)u*=Math.exp(-4*(pr/b-1));return u};
+function sell(t){const T=TYPES[t],size=market(t),v=vis(),items=[];if(!size)return{rev:0,units:{},seg:[]};const era=eraPerf(t),ref=refPrice(t);
+ S.comps.forEach(c=>{if(c.type===t)cardsOf(c).forEach(k=>items.push({who:c.name,pf:T.spec(k).perf*k.q,pr:k.price,m:1}))});
+ prodsOf(t).forEach(p=>{if(p.dev>0)return;const sp=T.spec(p);items.push({who:'Du',p,pf:sp.perf,pr:p.price,m:v*sp.appeal*(sp.hot||sp.bad?0.6:1)})});
+ items.forEach(it=>{it.n=0;it.sg=[0,0,0]});
+ SEGS.forEach((sg,j)=>{const us=items.map(it=>segU(sg,it.pf,it.pr,era,ref)*it.m),tot=1+us.reduce((a,b)=>a+b,0);items.forEach((it,i)=>{const n=size*sg.sh*us[i]/tot;it.n+=n;it.sg[j]+=n})});
+ const units={};let rev=0;
+ items.forEach(it=>{let n=Math.round(it.n);if(it.p)it.p.seg=it.sg.map(x=>Math.round(x));
   if(it.p){const p=it.p,sold=Math.min(n,p.stock);if(n>sold&&p.stock>0)log(`${T.art2} ${p.name} ist ausverkauft!`+' Du kannst nachproduzieren.','bad','Sold');
    p.stock-=sold;p.lastSold=sold;p.miss=n-sold;p.sold+=sold;rev+=sold*p.price;n=sold}
   units[it.who]=(units[it.who]||0)+n});
@@ -353,7 +396,9 @@ const GOALS=[
  ['ram1','Ersten RAM verkauft',()=>prodsOf('ram').some(p=>p.sold>0)],
  ['mb1','Erstes Mainboard verkauft',()=>prodsOf('mb').some(p=>p.sold>0)],
  ['ssd1','Erste SSD verkauft',()=>prodsOf('ssd').some(p=>p.sold>0)],
- ['allm','In allen 5 Märkten über 25 %',()=>['gpu','cpu','ram','ssd','mb'].every(t=>share(t)>=0.25)],
+ ['pc1','Ersten Fertig-PC verkauft',()=>prodsOf('pc').some(p=>p.sold>0)],
+ ['pc25','25 % Marktanteil bei Fertig-PCs',()=>share('pc')>=0.25],
+ ['allm','In allen 8 Märkten über 25 %',()=>Object.keys(TYPES).every(t=>!market(t)||share(t)>=0.25)],
  ['all','Alles erforscht',()=>RL.every(isDone)],
  ['b100','100 Mrd. CHF Kapital',()=>S.money>=1e11]];
 
@@ -372,7 +417,7 @@ function month(){if(S.over)return;S.t++;
  if(S.t>6&&Math.random()<0.035)EVENTS[Math.floor(Math.random()*EVENTS.length)]();
  if(S.t===300)log('KI-Boom! Rechenzentren wollen Rechenleistung. Nachfrage dauerhaft höher.','good','Event');
  S.comps.forEach(c=>{const T=TYPES[c.type],sh=share(c.type);if(sh>0.35&&c.next>S.t+8){c.next=S.t+4+Math.floor(Math.random()*5);log(`${c.name} reagiert auf deinen Erfolg und beschleunigt das nächste Modell.`,'bad','Comp')}
-  if(S.t>=c.next)release(c);else if(c.card)c.card.price=Math.max(Math.round(T.spec(c.card).cost*1.2),Math.round(c.card.price*(sh>0.35?0.97:0.985)))});
+  if(S.t>=c.next)release(c);else cardsOf(c).forEach(k=>{k.price=Math.max(Math.round(T.spec(k).cost*1.2),Math.round(k.price*(sh>0.35?0.97:0.985)))})});
  const units={},revT={};let rev=0;Object.keys(TYPES).forEach(t=>{const r=sell(t);units[t]=r.units;revT[t]=r.rev;rev+=r.rev});
  const cost=wage+rent+int,pre=rev-cost-S.spend,tax=pre>0?pre*0.25:0;
  S.money+=rev-cost-tax;S.taxLast=tax;S.rep+=(10-S.rep)*0.01;
